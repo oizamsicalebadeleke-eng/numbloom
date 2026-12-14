@@ -5,7 +5,9 @@ import { AchievementsCard } from "../components/achievements";
 import { LeagueBadge, LeagueCard, ordinal } from "../components/league";
 import { LevelNote, NeedsWater, PracticeCard } from "../components/practice";
 import { DailyGoalCard, FreezeIcon, StreakBadge, StreakCard } from "../components/progress";
-import { Button, InfiniteHeart, XpBadge } from "../components/ui";
+import { AppMenu } from "../components/AppMenu";
+import { UpdateBanner } from "../components/UpdateBanner";
+import { Button, InfiniteHeart, Switch, XpBadge } from "../components/ui";
 import { pathLessons, units, type PathLesson } from "../content";
 import { passedCheckpoints } from "../derived";
 import { TIERS, outcomeFor } from "../engine/league";
@@ -58,6 +60,7 @@ export function PathScreen() {
           <StreakBadge />
           <XpBadge xp={profile?.totalXp ?? 0} />
           <InfiniteHeart />
+          <AppMenu />
         </div>
       </header>
 
@@ -76,6 +79,7 @@ export function PathScreen() {
                 </button>
               </div>
             )}
+            <UpdateBanner />
             {leagueNotice && <LeagueNotice week={leagueNotice} onDismiss={dismissLeagueNotice} />}
             <PracticeCard />
             {units.map((unit) => {
@@ -296,27 +300,6 @@ function LessonCard({
         </>
       )}
     </motion.div>
-  );
-}
-
-function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-3">
-      <span>
-        <span className="block font-display font-semibold">{label}</span>
-        <span className="text-sm text-ink-soft">{hint}</span>
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-mist-dark transition-colors
-          before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition-transform
-          checked:bg-leaf checked:before:translate-x-5.5"
-        aria-label={label}
-      />
-    </label>
   );
 }
 

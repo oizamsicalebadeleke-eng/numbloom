@@ -5,3 +5,6 @@ src-tauri/gen
 test-results
 playwright-report
 numbloom.bundle
+
+# Local secrets (updater signing key). Never commit.
+.secrets/

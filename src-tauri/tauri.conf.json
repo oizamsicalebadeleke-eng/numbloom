@@ -27,6 +27,39 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true,
+    "category": "Education",
+    "shortDescription": "Bite-sized math practice",
+    "longDescription": "Numbloom turns math practice into short, friendly lessons: a winding path of skills, unlimited hearts, streaks, reviews and leagues, with Pip the sprout cheering you on. Works offline; progress stays on this computer.",
+    "publisher": "Numbloom",
+    "copyright": "© 2026 Numbloom",
+    "homepage": "https://github.com/oizamsicalebadeleke-eng/numbloom",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "signingIdentity": "-"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFDNTg1MTU0NkRGQkRFM0QKUldROTN2dHRWRkZZcklKdWxnQjZTT05uajZTcmlUL01zaG9XWS9yMzR6cS9lWXVJeDkxYVhqYUYK",
+      "endpoints": [
+        "https://github.com/oizamsicalebadeleke-eng/numbloom/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

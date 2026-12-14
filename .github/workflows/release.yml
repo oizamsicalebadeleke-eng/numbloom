@@ -1,0 +1,104 @@
+name: Release
+
+# Push a tag like v0.2.0 (after `npm run version:set -- 0.2.0` and a commit) to build installers for
+# Windows, macOS and Linux, sign the update bundles, and publish a GitHub release. Installed copies
+# of Numbloom find the new version through the release's latest.json.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.create.outputs.result }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches the app version
+        run: node scripts/set-version.mjs --check "${{ github.ref_name }}"
+      - name: Create a draft release
+        id: create
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data } = await github.rest.repos.createRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag_name: context.ref_name,
+              name: `Numbloom ${context.ref_name}`,
+              draft: true,
+              body: [
+                "## Download",
+                "- **Windows:** the `.exe` (or `.msi`).",
+                "- **Mac:** the `.dmg` (`aarch64` for Apple silicon, `x64` for Intel).",
+                "- **Linux:** the `.AppImage`, `.deb` or `.rpm`.",
+                "",
+                "Already have Numbloom? It updates itself: look for the banner on the path.",
+                "",
+                "These builds aren't code-signed yet, so Windows may say \"Windows protected your PC\" (choose **More info → Run anyway**)",
+                "and macOS may refuse to open the app the first time (right-click the app → **Open**, or allow it in **System Settings → Privacy & Security**).",
+              ].join("\n"),
+            });
+            return data.id;
+
+  build:
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: --target aarch64-apple-darwin
+          - platform: macos-latest
+            args: --target x86_64-apple-darwin
+          - platform: ubuntu-22.04
+            args: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the update bundles; the app only installs updates signed with this key.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          args: ${{ matrix.args }}
+
+  publish:
+    # Only once every platform built: a half-finished release never goes out.
+    needs: [create-release, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.repos.updateRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: Number("${{ needs.create-release.outputs.release_id }}"),
+              draft: false,
+              make_latest: "true",
+            });

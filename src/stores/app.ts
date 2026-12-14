@@ -7,6 +7,7 @@ export type Screen =
   | { name: "path" }
   | { name: "league" }
   | { name: "achievements" }
+  | { name: "settings" }
   | { name: "lesson"; lessonId: string }
   | { name: "summary"; lessonId: string; score: LessonScore; outcome: LessonOutcome | null };
 

@@ -38,6 +38,13 @@ pub fn run() {
                 .add_migrations("sqlite:numbloom.db", migrations())
                 .build(),
         )
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            // Self-update from GitHub releases (signed; see README "Releases").
+            #[cfg(desktop)]
+            app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running Numbloom");
 }

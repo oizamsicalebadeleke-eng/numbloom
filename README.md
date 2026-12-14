@@ -74,6 +74,31 @@ Engine code: `src/engine/srs.ts`, `history.ts`, `adaptive.ts`, `practice.ts`. `s
 - **Unit checkpoints:** the 🏆 at the end of each unit is a 15-question test across the whole unit. Score 80% first time to pass. Take it after the unit for the trophy, or before finishing it to **test out**: every lesson in the unit is ticked off and the next unit opens.
 - **Pip and sound:** three first-try answers in a row and Pip starts counting the combo. Sounds are synthesised with Web Audio (no audio files) and can be switched off. Confetti respects the system's reduced-motion setting.
 
+## Releases and updates
+
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) for Windows (`.exe`/`.msi`), macOS (`.dmg`, Apple silicon and Intel) and Linux (`.AppImage`/`.deb`/`.rpm`). Installed copies update themselves: a few seconds after start, Numbloom checks the latest release. If there's a newer version, a banner on the path offers **Update and restart**. Nothing downloads until you click, and it never interrupts a lesson. Settings also has **Check for updates**.
+
+**One-time setup:** in the GitHub repo, go to **Settings → Secrets and variables → Actions → New repository secret** and add:
+
+- `TAURI_SIGNING_PRIVATE_KEY`: the whole contents of the updater private key file.
+
+Every update is signed with that key, and the app (which carries the matching public key in `src-tauri/tauri.conf.json`) refuses any update that isn't. **Keep a backup of the private key** (a password manager is ideal). If it's lost, installed copies can't auto-update any more: you'd make a new key, and everyone would reinstall once by hand. Never commit it; `.secrets/` is git-ignored for that reason.
+
+**To release a new version:**
+
+```bash
+npm run version:set -- 0.2.0      # updates package.json, tauri.conf.json and Cargo.toml together
+git commit -am "Release 0.2.0"
+git tag v0.2.0
+git push origin main --tags
+```
+
+The workflow checks the tag matches the app version, builds every platform (about 15–20 minutes), and publishes the release only if every build succeeded.
+
+**Code signing (later):** the installers aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper show an "unknown developer" warning the first time. The release notes tell people how to get past it. To remove the warning, add an Apple Developer ID and/or a Windows code-signing certificate as secrets and pass them to `tauri-action` (see the Tauri "Code signing" guides). The macOS build is ad-hoc signed (`signingIdentity: "-"`) so it runs on Apple silicon in the meantime.
+
+**CI:** `.github/workflows/ci.yml` runs the typecheck, unit tests, browser tests and a desktop compile on every push and pull request.
+
 ## Layout
 
 ```
@@ -83,7 +108,9 @@ src/screens/     Path, Lesson, Summary
 src/stores/      Zustand: app (screen), profile (XP/progress), session (live lesson)
 src/data/        Repo interface → SqliteRepo (desktop) / LocalRepo (browser)
 content/units/   Lesson content as YAML: add a file and it appears in the app
-src-tauri/       Rust shell, SQLite migrations, app icons
+src-tauri/       Rust shell, SQLite migrations, app icons, bundle and updater config
+scripts/         set-version.mjs keeps the version in step across package.json, tauri.conf.json, Cargo.toml
+.github/         CI and release workflows
 ```
 
 ## Adding content

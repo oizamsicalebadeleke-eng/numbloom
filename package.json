@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "version:set": "node scripts/set-version.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -19,7 +20,9 @@
     "@fontsource-variable/fredoka": "^5.3.1",
     "@fontsource-variable/lexend": "^5.3.1",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-sql": "^2.7.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "fraction.js": "^5.3.4",
     "framer-motion": "^15.0.2",
     "react": "^19.3.1",
