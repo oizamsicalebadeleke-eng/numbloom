@@ -3,6 +3,9 @@ import type { Page } from "@playwright/test";
 export interface Q {
   id: string;
   kind: string;
+  skillId: string;
+  lean: number;
+  prompt: string;
   answer: string;
   choices?: string[];
   items?: string[];
@@ -97,16 +100,31 @@ export async function answer(page: Page, q: Q, correct: boolean) {
   }
 }
 
-/** Plays a whole lesson correctly through the real controls and waits for the summary. */
-export async function playLesson(page: Page, lessonId: string) {
-  await openLesson(page, lessonId);
-  for (let i = 0; i < 30; i++) {
+/**
+ * Plays the open lesson through the real controls and waits for the summary.
+ * missFirst: answer the first question wrong once (then right when it comes back). Returns the
+ * ids of every question seen, in order of first appearance.
+ */
+export async function playOpenLesson(page: Page, { missFirst = false } = {}): Promise<{ seen: Q[]; missed: Q[] }> {
+  const seen: Q[] = [];
+  const missed: Q[] = [];
+  for (let i = 0; i < 40; i++) {
     const q = await currentQuestion(page);
     if (!q) break;
-    await answer(page, q, true);
+    if (!seen.some((s) => s.id === q.id)) seen.push(q);
+    const wrong = missFirst && missed.length === 0;
+    if (wrong) missed.push(q);
+    await answer(page, q, !wrong);
     await page.keyboard.press("Enter");
     await page.getByTestId("feedback").waitFor();
     await page.keyboard.press("Enter");
   }
-  await page.getByText(/Lesson complete!|Perfect lesson!/).waitFor();
+  await page.getByTestId("summary-xp").waitFor();
+  return { seen, missed };
+}
+
+/** Plays a whole lesson correctly through the real controls and waits for the summary. */
+export async function playLesson(page: Page, lessonId: string) {
+  await openLesson(page, lessonId);
+  return playOpenLesson(page);
 }

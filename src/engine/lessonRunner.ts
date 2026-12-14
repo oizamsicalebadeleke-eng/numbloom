@@ -12,6 +12,7 @@ export interface Attempt {
   templateId: string;
   skillId: string;
   seed: number;
+  lean: number;
   given: string;
   correct: boolean;
   firstTry: boolean;
@@ -57,6 +58,7 @@ export function submitAnswer(state: LessonState, given: string, msTaken: number)
     templateId: head.question.templateId,
     skillId: head.question.skillId,
     seed: head.question.seed,
+    lean: head.question.lean,
     given,
     correct,
     firstTry: head.tries === 0,

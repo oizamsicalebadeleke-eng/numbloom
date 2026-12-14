@@ -19,7 +19,7 @@ npm run dev            # browser only at http://localhost:1420 (progress in loca
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests for the engine (generator, grader, runner, XP, streaks) and a fuzz test of every content template |
+| `npm test` | Unit tests for the engine (generator, grader, runner, XP, streaks, review scheduling, mistakes, adaptive difficulty) and a fuzz test of every content template |
 | `npm run e2e` | Playwright plays real lessons in the browser build, and time-travels with a fake clock to test streaks and freezes |
 | `npm run tauri build` | Builds the installer for your OS |
 
@@ -33,6 +33,14 @@ Keyboard: **Enter** checks and continues · **Esc** leaves the lesson · each qu
 - **Streak freezes:** you earn one for every 7 streak days, and you can hold up to 2. When you open the app after missing days, freezes are spent automatically, but only if you have enough to cover the whole gap. Otherwise your freezes are kept and the streak restarts.
 
 The rules are in `src/engine/streak.ts`, with tests that also run under other time zones (`TZ=Australia/Sydney npm test`).
+
+## Review, mistakes and adaptive difficulty
+
+- **Spaced review (FSRS, via `ts-fsrs`):** each *skill* has a review schedule. Questions are generated fresh every time, so remembering a single question means little. Every lesson that touches a skill counts as a review, rated by first-try accuracy and speed (Again under 60%, Hard under 85%, Easy for a fast, flawless lesson, Good otherwise). Intervals are whole days, capped at 180. When a skill is due, it shows a "needs water" badge on the path and the **Review** card offers a 10-question lesson over the most overdue skills (up to 3).
+- **Fix mistakes:** any question answered wrong, even if a retry got it right, goes on the list. Questions are reproducible from template + seed + lean, so the review shows the *exact* question again. It's fixed once a later lesson gets it right first time.
+- **Adaptive difficulty:** each skill gets a *lean* from -1 to 1, based on your last 20 first-try answers on it (6 needed before it kicks in). It aims for about 80% first-try accuracy. The lean skews how numbers are drawn (in every template, bigger params mean harder numbers) and which templates fill a lesson. The lesson card tells you when Pip has eased off or turned it up.
+
+Engine code: `src/engine/srs.ts`, `history.ts`, `adaptive.ts`, `practice.ts`. `src/lessonPlans.ts` turns a lesson id (`review`, `mistakes` or a path lesson) into questions for this learner.
 
 ## Layout
 

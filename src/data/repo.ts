@@ -1,4 +1,6 @@
+import type { HistoryAttempt } from "../engine/history";
 import type { Attempt } from "../engine/lessonRunner";
+import type { SkillCard } from "../engine/srs";
 import type { LessonScore } from "../engine/xp";
 
 export interface Profile {
@@ -35,7 +37,15 @@ export interface Repo {
   /** Add freezes, never going above max. */
   addFreezes(profileId: string, count: number, max: number): Promise<void>;
   setDailyGoal(profileId: string, xp: number): Promise<void>;
+  /** The most recent answers (up to limit), returned oldest first. */
+  recentHistory(profileId: string, limit: number): Promise<HistoryAttempt[]>;
+  skillCards(profileId: string): Promise<Record<string, SkillCard>>;
+  /** Insert or replace cards by skill. */
+  saveSkillCards(profileId: string, cards: Record<string, SkillCard>): Promise<void>;
 }
+
+/** How much history the app keeps in memory: plenty for mistakes and adaptive difficulty. */
+export const HISTORY_LIMIT = 3000;
 
 export const now = () => new Date().toISOString();
 export const uuid = () => crypto.randomUUID();

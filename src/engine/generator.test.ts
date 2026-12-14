@@ -4,13 +4,9 @@ import { evaluate, formatFraction, interpolate } from "./expr";
 import { buildLesson, generateQuestion } from "./generator";
 import { canSubmit, displayAnswer, grade, initialAnswer, parseList, parseNumber, partsToShade } from "./grader";
 import { createRng } from "./rng";
+import { correctResponse } from "./testUtils";
 import type { Question, Template } from "./types";
 
-/** What a learner who knows the answer would submit, per kind. */
-export function correctResponse(q: Question): string {
-  if (q.kind === "fraction_shade") return JSON.stringify(Array.from({ length: partsToShade(q) }, (_, i) => i));
-  return q.answer;
-}
 
 function checkQuestion(q: Question) {
   for (const text of [q.prompt, q.explain]) {

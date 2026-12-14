@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Pip } from "../components/Pip";
 import { FreezeIcon, Sunflower, WeekStrip } from "../components/progress";
 import { Button } from "../components/ui";
+import { MISTAKES_ID, REVIEW_ID } from "../engine/practice";
 import type { LessonScore } from "../engine/xp";
 import { useApp } from "../stores/app";
 import { useProgress, type LessonOutcome } from "../stores/profile";
@@ -18,7 +19,20 @@ const pop = (delay: number) => ({
   transition: { delay, type: "spring" as const, stiffness: 200, damping: 16 },
 });
 
-export function SummaryScreen({ score, outcome }: { score: LessonScore; outcome: LessonOutcome | null }) {
+function heading(lessonId: string, score: LessonScore): [string, string] {
+  if (lessonId === MISTAKES_ID) {
+    return score.perfect
+      ? ["Mistakes mended!", "Every one right first time. Those are yours now."]
+      : ["Mistakes practised", "The ones that tripped you up again will come back for another go."];
+  }
+  if (lessonId === REVIEW_ID) return ["Skills watered!", "Pip will tell you when they need another drink."];
+  return score.perfect
+    ? ["Perfect lesson!", "Every answer right the first time. Pip is beaming."]
+    : ["Lesson complete!", "Every mistake is a seed. Keep watering them."];
+}
+
+export function SummaryScreen({ lessonId, score, outcome }: { lessonId: string; score: LessonScore; outcome: LessonOutcome | null }) {
+  const [title, subtitle] = heading(lessonId, score);
   const go = useApp((s) => s.go);
   const { week } = useProgress();
   const done = () => go({ name: "path" });
@@ -40,10 +54,8 @@ export function SummaryScreen({ score, outcome }: { score: LessonScore; outcome:
       <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center gap-7 px-8 py-10 text-center">
         <Pip mood="cheer" size={120} />
         <div>
-          <h1 className="font-display text-5xl font-bold text-leaf">{score.perfect ? "Perfect lesson!" : "Lesson complete!"}</h1>
-          <p className="mt-2 text-lg text-ink-soft">
-            {score.perfect ? "Every answer right the first time. Pip is beaming." : "Every mistake is a seed. Keep watering them."}
-          </p>
+          <h1 className="font-display text-5xl font-bold text-leaf">{title}</h1>
+          <p className="mt-2 text-lg text-ink-soft">{subtitle}</p>
         </div>
 
         <div className="flex gap-4">
@@ -56,6 +68,16 @@ export function SummaryScreen({ score, outcome }: { score: LessonScore; outcome:
             </motion.div>
           ))}
         </div>
+
+        {!!outcome?.mistakesFixed && (
+          <motion.p
+            {...pop(0.5)}
+            data-testid="mistakes-fixed"
+            className="rounded-full bg-coral/15 px-4 py-1.5 font-display font-semibold text-coral-dark"
+          >
+            You fixed {outcome.mistakesFixed} {outcome.mistakesFixed === 1 ? "mistake" : "mistakes"}. Nice comeback!
+          </motion.p>
+        )}
 
         {outcome && (
           <div className="grid w-full max-w-2xl grid-cols-2 gap-4 text-left">

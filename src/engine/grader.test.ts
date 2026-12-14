@@ -11,7 +11,7 @@ import type {
   TrueFalseQuestion,
 } from "./types";
 
-const base = { id: "t#1", templateId: "t", skillId: "s", seed: 1, difficulty: 1, prompt: "", explain: "" };
+const base = { id: "t#1", templateId: "t", skillId: "s", seed: 1, lean: 0, difficulty: 1, prompt: "", explain: "" };
 
 describe("numbersEqual", () => {
   it.each([

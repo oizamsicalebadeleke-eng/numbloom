@@ -3,7 +3,7 @@ import { MAX_TRIES, advance, currentQuestion, progress, startLesson, submitAnswe
 import type { NumericQuestion } from "./types";
 
 const q = (n: number): NumericQuestion => ({
-  id: `q${n}`, templateId: "t", skillId: "s", seed: n, difficulty: 1,
+  id: `q${n}`, templateId: "t", skillId: "s", seed: n, lean: 0, difficulty: 1,
   kind: "numeric", prompt: `q${n}`, answer: String(n), explain: "",
 });
 

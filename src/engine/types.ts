@@ -123,6 +123,8 @@ interface QuestionBase {
   templateId: string;
   skillId: string;
   seed: number;
+  /** Adaptive difficulty used to draw it (-1 easier .. 1 harder); needed to replay it exactly. */
+  lean: number;
   difficulty: number;
   prompt: string;
   /** Canonical answer. For list-like kinds it's a JSON array. */

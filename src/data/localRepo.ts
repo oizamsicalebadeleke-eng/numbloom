@@ -1,3 +1,5 @@
+import type { HistoryAttempt } from "../engine/history";
+import { parseCard, serializeCard, type SkillCard } from "../engine/srs";
 import { now, uuid, type CompletionInput, type Profile, type Repo } from "./repo";
 
 /**
@@ -17,6 +19,8 @@ interface Stored {
     attempts: CompletionInput["attempts"];
   }[];
   frozenDays: string[];
+  /** Skill id → FSRS card JSON. */
+  cards: Record<string, string>;
 }
 
 export class LocalRepo implements Repo {
@@ -28,13 +32,18 @@ export class LocalRepo implements Repo {
       s.profile.dailyGoalXp ??= 20;
       s.profile.freezesOwned ??= 0;
       s.frozenDays ??= [];
-      for (const c of s.completions) c.day ??= c.completedAt.slice(0, 10);
+      s.cards ??= {};
+      for (const c of s.completions) {
+        c.day ??= c.completedAt.slice(0, 10);
+        for (const a of c.attempts) a.lean ??= 0;
+      }
       return s;
     }
     const fresh: Stored = {
       profile: { id: uuid(), displayName: "Learner", createdAt: now(), dailyGoalXp: 20, freezesOwned: 0 },
       completions: [],
       frozenDays: [],
+      cards: {},
     };
     this.write(fresh);
     return fresh;
@@ -92,5 +101,24 @@ export class LocalRepo implements Repo {
 
   async setDailyGoal(_profileId: string, xp: number): Promise<void> {
     this.update((s) => (s.profile.dailyGoalXp = xp));
+  }
+
+  async recentHistory(_profileId: string, limit: number): Promise<HistoryAttempt[]> {
+    const all = [...this.read().completions]
+      .sort((a, b) => a.completedAt.localeCompare(b.completedAt))
+      .flatMap((c) =>
+        c.attempts.map(({ questionId: _q, given: _g, ...a }) => ({ ...a, completionId: c.id, completedAt: c.completedAt })),
+      );
+    return all.slice(-limit);
+  }
+
+  async skillCards(): Promise<Record<string, SkillCard>> {
+    return Object.fromEntries(Object.entries(this.read().cards).map(([id, json]) => [id, parseCard(json)]));
+  }
+
+  async saveSkillCards(_profileId: string, cards: Record<string, SkillCard>): Promise<void> {
+    this.update((s) => {
+      for (const [id, card] of Object.entries(cards)) s.cards[id] = serializeCard(card);
+    });
   }
 }

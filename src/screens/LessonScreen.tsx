@@ -7,6 +7,7 @@ import { canSubmit, displayAnswer } from "../engine/grader";
 import { MAX_TRIES, currentQuestion, progress } from "../engine/lessonRunner";
 import { scoreLesson } from "../engine/xp";
 import { KEY_HINTS, QuestionView, bubbleText } from "../questions/QuestionView";
+import { planLesson } from "../lessonPlans";
 import { useApp } from "../stores/app";
 import { useProfile } from "../stores/profile";
 import { useSession } from "../stores/session";
@@ -15,7 +16,7 @@ import { useSettings } from "../stores/settings";
 const PRAISE = ["Nice work!", "Spot on!", "You've got it!", "Blooming brilliant!", "Exactly right!", "Smooth!"];
 
 export function LessonScreen({ lessonId }: { lessonId: string }) {
-  const { lesson, answer, start, setAnswer, check, next, end, startedAt, timeLimitSec } = useSession();
+  const { lesson, answer, start, setAnswer, check, next, end, startedAt, timeLimitSec, kind, title } = useSession();
   const timersOn = useSettings((s) => s.timersOn);
   const recordLesson = useProfile((s) => s.recordLesson);
   const go = useApp((s) => s.go);
@@ -23,9 +24,12 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
   const saved = useRef(false);
 
   useEffect(() => {
-    start(lessonId);
+    const plan = planLesson(lessonId);
+    // Nothing to practise (e.g. every mistake already fixed): back to the path.
+    if (!plan) return go({ name: "path" });
+    start(plan);
     saved.current = false;
-  }, [lessonId, start]);
+  }, [lessonId, start, go]);
 
   const question = lesson ? currentQuestion(lesson) : null;
   const tries = lesson?.queue[0]?.tries ?? 0;
@@ -89,6 +93,15 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
               <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
             </svg>
           </button>
+          {kind !== "path" && (
+            <span
+              data-testid="lesson-kind"
+              className={`shrink-0 rounded-full px-3 py-1 font-display text-sm font-semibold
+                ${kind === "review" ? "bg-[#e0f4fe] text-[#0369a1]" : "bg-coral/15 text-coral-dark"}`}
+            >
+              {title}
+            </span>
+          )}
           <ProgressBar value={progress(lesson)} />
           <InfiniteHeart />
         </div>

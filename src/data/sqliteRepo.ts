@@ -1,9 +1,11 @@
 import Database from "@tauri-apps/plugin-sql";
+import type { HistoryAttempt } from "../engine/history";
+import { parseCard, serializeCard, type SkillCard } from "../engine/srs";
 import { now, uuid, type CompletionInput, type Profile, type Repo } from "./repo";
 
 // Tables are created by migrations registered in src-tauri/src/lib.rs.
 const DB_URL = "sqlite:numbloom.db";
-const ATTEMPT_COLUMNS = 10;
+const ATTEMPT_COLUMNS = 11;
 
 interface ProfileRow {
   id: string;
@@ -75,7 +77,7 @@ export class SqliteRepo implements Repo {
     );
     if (attempts.length === 0) return;
 
-    // One multi-row INSERT: $1..$10 for the first row, $11..$20 for the second, and so on.
+    // One multi-row INSERT: $1..$11 for the first row, $12..$22 for the second, and so on.
     const rows = attempts.map((_, row) => {
       const params = Array.from({ length: ATTEMPT_COLUMNS }, (_, col) => "$" + (row * ATTEMPT_COLUMNS + col + 1));
       return "(" + params.join(", ") + ")";
@@ -86,6 +88,7 @@ export class SqliteRepo implements Repo {
       a.templateId,
       a.skillId,
       a.seed,
+      a.lean,
       a.given,
       a.correct ? 1 : 0,
       a.firstTry ? 1 : 0,
@@ -94,7 +97,7 @@ export class SqliteRepo implements Repo {
     ]);
     await db.execute(
       `INSERT INTO question_attempt
-         (id, completion_id, template_id, skill_id, seed, given_answer, correct, first_try, ms_taken, updated_at)
+         (id, completion_id, template_id, skill_id, seed, lean, given_answer, correct, first_try, ms_taken, updated_at)
        VALUES ${rows.join(", ")}`,
       values,
     );
@@ -150,5 +153,59 @@ export class SqliteRepo implements Repo {
   async setDailyGoal(profileId: string, xp: number): Promise<void> {
     const db = await this.conn();
     await db.execute("UPDATE profile SET daily_goal_xp = $1, updated_at = $2 WHERE id = $3", [xp, now(), profileId]);
+  }
+
+  async recentHistory(profileId: string, limit: number): Promise<HistoryAttempt[]> {
+    const db = await this.conn();
+    const rows = await db.select<
+      {
+        completion_id: string; completed_at: string; template_id: string; skill_id: string; seed: number;
+        lean: number; correct: number; first_try: number; ms_taken: number;
+      }[]
+    >(
+      // Newest N, then flipped back to oldest first. rowid keeps answer order within a lesson.
+      `SELECT * FROM (
+         SELECT a.completion_id, c.completed_at, a.template_id, a.skill_id, a.seed, a.lean,
+                a.correct, a.first_try, a.ms_taken, a.rowid AS rid
+           FROM question_attempt a JOIN lesson_completion c ON c.id = a.completion_id
+          WHERE c.profile_id = $1 AND c.deleted = 0 AND a.deleted = 0
+          ORDER BY c.completed_at DESC, a.rowid DESC
+          LIMIT $2)
+       ORDER BY completed_at, rid`,
+      [profileId, limit],
+    );
+    return rows.map((r) => ({
+      completionId: r.completion_id,
+      completedAt: r.completed_at,
+      templateId: r.template_id,
+      skillId: r.skill_id,
+      seed: r.seed,
+      lean: r.lean,
+      correct: !!r.correct,
+      firstTry: !!r.first_try,
+      msTaken: r.ms_taken,
+    }));
+  }
+
+  async skillCards(profileId: string): Promise<Record<string, SkillCard>> {
+    const db = await this.conn();
+    const rows = await db.select<{ skill_id: string; card: string }[]>(
+      "SELECT skill_id, card FROM skill_card WHERE profile_id = $1 AND deleted = 0",
+      [profileId],
+    );
+    return Object.fromEntries(rows.map((r) => [r.skill_id, parseCard(r.card)]));
+  }
+
+  async saveSkillCards(profileId: string, cards: Record<string, SkillCard>): Promise<void> {
+    const db = await this.conn();
+    for (const [skillId, card] of Object.entries(cards)) {
+      await db.execute(
+        `INSERT INTO skill_card (id, profile_id, skill_id, due, card, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (profile_id, skill_id)
+         DO UPDATE SET due = excluded.due, card = excluded.card, updated_at = excluded.updated_at, deleted = 0`,
+        [uuid(), profileId, skillId, card.due.toISOString(), serializeCard(card), now()],
+      );
+    }
   }
 }

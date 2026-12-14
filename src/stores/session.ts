@@ -1,20 +1,20 @@
 import { create } from "zustand";
-import { templatesById, findLesson } from "../content";
-import { buildLesson } from "../engine/generator";
 import { initialAnswer } from "../engine/grader";
 import { advance, currentQuestion, submitAnswer, startLesson, type LessonState } from "../engine/lessonRunner";
-import { newSeed } from "../engine/rng";
+import type { LessonKind, LessonPlan } from "../lessonPlans";
 
 /** The live lesson. Thin wrapper: all rules live in engine/lessonRunner. */
 interface SessionStore {
   lessonId: string | null;
+  kind: LessonKind;
+  title: string;
   lesson: LessonState | null;
   /** Seconds per question for speed rounds; null = untimed. */
   timeLimitSec: number | null;
   answer: string;
   startedAt: number;
   questionShownAt: number;
-  start: (lessonId: string, seed?: number) => void;
+  start: (plan: LessonPlan) => void;
   setAnswer: (answer: string) => void;
   check: () => void;
   next: () => void;
@@ -23,23 +23,23 @@ interface SessionStore {
 
 export const useSession = create<SessionStore>((set, get) => ({
   lessonId: null,
+  kind: "path",
+  title: "",
   lesson: null,
   timeLimitSec: null,
   answer: "",
   startedAt: 0,
   questionShownAt: 0,
 
-  start: (lessonId, seed = newSeed()) => {
-    const found = findLesson(lessonId);
-    if (!found) throw new Error(`Unknown lesson ${lessonId}`);
-    const questions = buildLesson(found.lesson, templatesById, seed);
+  start: (plan) => {
     const t = performance.now();
-    const lesson = startLesson(questions);
     set({
-      lessonId,
-      lesson,
-      timeLimitSec: found.lesson.timeLimitSec ?? null,
-      answer: initialAnswer(questions[0]),
+      lessonId: plan.id,
+      kind: plan.kind,
+      title: plan.title,
+      lesson: startLesson(plan.questions),
+      timeLimitSec: plan.timeLimitSec,
+      answer: initialAnswer(plan.questions[0]),
       startedAt: t,
       questionShownAt: t,
     });

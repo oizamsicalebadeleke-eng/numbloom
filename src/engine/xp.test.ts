@@ -3,7 +3,7 @@ import type { Attempt } from "./lessonRunner";
 import { XP_RULES, scoreLesson } from "./xp";
 
 const attempt = (correct: boolean, firstTry = true): Attempt => ({
-  questionId: "q", templateId: "t", skillId: "s", seed: 0, given: "", correct, firstTry, msTaken: 1000,
+  questionId: "q", templateId: "t", skillId: "s", seed: 0, lean: 0, given: "", correct, firstTry, msTaken: 1000,
 });
 
 describe("scoreLesson", () => {

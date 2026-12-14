@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
 import { Pip } from "../components/Pip";
+import { LevelNote, NeedsWater, PracticeCard } from "../components/practice";
 import { DailyGoalCard, FreezeIcon, StreakBadge, StreakCard } from "../components/progress";
 import { Button, InfiniteHeart, XpBadge } from "../components/ui";
 import { pathLessons, units, type PathLesson } from "../content";
 import { useApp } from "../stores/app";
-import { useProfile, useProgress } from "../stores/profile";
+import { usePractice, useProfile, useProgress } from "../stores/profile";
 import { useSettings } from "../stores/settings";
 
 type NodeStatus = "done" | "current" | "locked";
@@ -16,6 +17,7 @@ const wind = (i: number) => Math.round(Math.sin(i * 0.9) * 76);
 export function PathScreen() {
   const { profile, completed, freezesJustUsed, dismissFreezeNotice } = useProfile();
   const { streak } = useProgress();
+  const { dueSkills, leanFor } = usePractice();
   const go = useApp((s) => s.go);
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -60,6 +62,7 @@ export function PathScreen() {
                 </button>
               </div>
             )}
+            <PracticeCard />
             {units.map((unit) => {
               const lessons = pathLessons.filter((l) => l.unit.id === unit.id);
               const unitComplete = lessons.every((l) => completed.has(l.lesson.id));
@@ -82,10 +85,15 @@ export function PathScreen() {
                           className={`relative flex flex-col items-center w-full ${openId === l.lesson.id ? "z-20" : ""}`}
                         >
                           {firstOfSkill && (
-                            <div className="mb-4 mt-2 flex items-center gap-3 text-ink-soft w-full">
+                            <div
+                              className="mb-4 mt-2 flex items-center gap-3 text-ink-soft w-full"
+                              data-testid={`skill-${l.skill.id}`}
+                              data-due={dueSkills.has(l.skill.id) || undefined}
+                            >
                               <span className="h-0.5 flex-1 bg-mist" />
                               <span className="font-display font-semibold">
                                 {l.skill.icon} {l.skill.title}
+                                {dueSkills.has(l.skill.id) && <NeedsWater />}
                               </span>
                               <span className="h-0.5 flex-1 bg-mist" />
                             </div>
@@ -103,6 +111,7 @@ export function PathScreen() {
                                   entry={l}
                                   status={s}
                                   lessonNo={lessonNo}
+                                  lean={leanFor(l.skill.id)}
                                   onStart={() => go({ name: "lesson", lessonId: l.lesson.id })}
                                 />
                               )}
@@ -234,11 +243,13 @@ function LessonCard({
   entry,
   status,
   lessonNo,
+  lean,
   onStart,
 }: {
   entry: PathLesson;
   status: NodeStatus;
   lessonNo: number;
+  lean: number;
   onStart: () => void;
 }) {
   return (
@@ -256,9 +267,12 @@ function LessonCard({
       {status === "locked" ? (
         <p className="mt-3 text-sm">Finish the lessons above to unlock this one.</p>
       ) : (
-        <Button variant={status === "done" ? "sun" : "ghost"} className={`mt-4 w-full ${status === "done" ? "" : "!text-leaf"}`} onClick={onStart} autoFocus>
-          {status === "done" ? "Practice again" : "Start lesson"}
-        </Button>
+        <>
+          <LevelNote lean={lean} />
+          <Button variant={status === "done" ? "sun" : "ghost"} className={`mt-4 w-full ${status === "done" ? "" : "!text-leaf"}`} onClick={onStart} autoFocus>
+            {status === "done" ? "Practice again" : "Start lesson"}
+          </Button>
+        </>
       )}
     </motion.div>
   );

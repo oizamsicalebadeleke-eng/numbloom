@@ -29,7 +29,7 @@ export function App() {
       ) : screen.name === "lesson" ? (
         <LessonScreen key={screen.lessonId} lessonId={screen.lessonId} />
       ) : (
-        <SummaryScreen score={screen.score} outcome={screen.outcome} />
+        <SummaryScreen lessonId={screen.lessonId} score={screen.score} outcome={screen.outcome} />
       )}
     </>
   );
