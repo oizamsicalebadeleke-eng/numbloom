@@ -19,11 +19,20 @@ npm run dev            # browser only at http://localhost:1420 (progress in loca
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests for the engine (generator, grader, runner, XP) and a fuzz test of every content template |
-| `npm run e2e` | Playwright plays real lessons in the browser build |
+| `npm test` | Unit tests for the engine (generator, grader, runner, XP, streaks) and a fuzz test of every content template |
+| `npm run e2e` | Playwright plays real lessons in the browser build, and time-travels with a fake clock to test streaks and freezes |
 | `npm run tauri build` | Builds the installer for your OS |
 
 Keyboard: **Enter** checks and continues · **Esc** leaves the lesson · each question type has its own keys (shown at the bottom of the screen).
+
+## Streaks, goals and freezes
+
+- **Day boundary:** a "day" runs from 3am to 3am local time, so a late-night lesson counts for the evening it belongs to.
+- **Streak:** any completed lesson waters today's sprout. Your streak counts consecutive watered days. It stays alive until today ends, and Pip warns you when it's at risk.
+- **Daily goal:** pick 10, 20, 30 or 50 XP a day. It's a target, not a gate, and it resets each day.
+- **Streak freezes:** you earn one for every 7 streak days, and you can hold up to 2. When you open the app after missing days, freezes are spent automatically, but only if you have enough to cover the whole gap. Otherwise your freezes are kept and the streak restarts.
+
+The rules are in `src/engine/streak.ts`, with tests that also run under other time zones (`TZ=Australia/Sydney npm test`).
 
 ## Layout
 

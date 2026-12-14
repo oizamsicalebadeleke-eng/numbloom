@@ -11,6 +11,10 @@ export function App() {
 
   useEffect(() => {
     void load();
+    // Left open overnight? Re-check the day (and streak freezes) when the window comes back.
+    const onVisible = () => document.visibilityState === "visible" && void load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load]);
 
   return (
@@ -25,7 +29,7 @@ export function App() {
       ) : screen.name === "lesson" ? (
         <LessonScreen key={screen.lessonId} lessonId={screen.lessonId} />
       ) : (
-        <SummaryScreen score={screen.score} />
+        <SummaryScreen score={screen.score} outcome={screen.outcome} />
       )}
     </>
   );

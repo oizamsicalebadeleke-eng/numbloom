@@ -42,9 +42,9 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
     if (!lesson || phase !== "done" || saved.current) return;
     saved.current = true;
     const score = scoreLesson(lesson.attempts, lesson.total, performance.now() - startedAt);
-    void recordLesson({ lessonId, score, attempts: lesson.attempts }).then(() => {
+    void recordLesson({ lessonId, score, attempts: lesson.attempts }).then((outcome) => {
       end();
-      go({ name: "summary", lessonId, score });
+      go({ name: "summary", lessonId, score, outcome });
     });
   }, [phase, lesson, lessonId, startedAt, recordLesson, end, go]);
 

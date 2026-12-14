@@ -96,3 +96,17 @@ export async function answer(page: Page, q: Q, correct: boolean) {
       throw new Error(`No answer helper for ${q.kind}`);
   }
 }
+
+/** Plays a whole lesson correctly through the real controls and waits for the summary. */
+export async function playLesson(page: Page, lessonId: string) {
+  await openLesson(page, lessonId);
+  for (let i = 0; i < 30; i++) {
+    const q = await currentQuestion(page);
+    if (!q) break;
+    await answer(page, q, true);
+    await page.keyboard.press("Enter");
+    await page.getByTestId("feedback").waitFor();
+    await page.keyboard.press("Enter");
+  }
+  await page.getByText(/Lesson complete!|Perfect lesson!/).waitFor();
+}

@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
 import { Pip } from "../components/Pip";
+import { DailyGoalCard, FreezeIcon, StreakBadge, StreakCard } from "../components/progress";
 import { Button, InfiniteHeart, XpBadge } from "../components/ui";
 import { pathLessons, units, type PathLesson } from "../content";
 import { useApp } from "../stores/app";
-import { useProfile } from "../stores/profile";
+import { useProfile, useProgress } from "../stores/profile";
 import { useSettings } from "../stores/settings";
 
 type NodeStatus = "done" | "current" | "locked";
@@ -13,7 +14,8 @@ type NodeStatus = "done" | "current" | "locked";
 const wind = (i: number) => Math.round(Math.sin(i * 0.9) * 76);
 
 export function PathScreen() {
-  const { profile, completed } = useProfile();
+  const { profile, completed, freezesJustUsed, dismissFreezeNotice } = useProfile();
+  const { streak } = useProgress();
   const go = useApp((s) => s.go);
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -37,6 +39,7 @@ export function PathScreen() {
           <span className="font-display text-3xl font-bold text-leaf">numbloom</span>
         </div>
         <div className="flex items-center gap-6">
+          <StreakBadge />
           <XpBadge xp={profile?.totalXp ?? 0} />
           <InfiniteHeart />
         </div>
@@ -45,6 +48,18 @@ export function PathScreen() {
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-5xl gap-10 px-8 py-8">
           <main className="flex-1 max-w-lg mx-auto">
+            {freezesJustUsed > 0 && (
+              <div role="status" className="mb-6 flex items-center gap-3 rounded-2xl border-2 border-[#38bdf8] bg-[#e0f4fe] px-4 py-3">
+                <FreezeIcon size={28} />
+                <p className="flex-1">
+                  You missed {freezesJustUsed === 1 ? "a day" : `${freezesJustUsed} days`}, so a streak freeze kept your{" "}
+                  {streak.count}-day streak safe.
+                </p>
+                <button type="button" onClick={dismissFreezeNotice} className="font-display font-semibold text-[#0369a1] cursor-pointer">
+                  OK
+                </button>
+              </div>
+            )}
             {units.map((unit) => {
               const lessons = pathLessons.filter((l) => l.unit.id === unit.id);
               const unitComplete = lessons.every((l) => completed.has(l.lesson.id));
@@ -111,13 +126,21 @@ export function PathScreen() {
             })}
           </main>
 
-          <aside className="hidden lg:flex w-72 shrink-0 flex-col gap-5 sticky top-8 self-start">
-            <div className="rounded-3xl border-2 border-mist bg-paper p-5 flex flex-col items-center text-center">
-              <Pip size={110} mood={unitDone ? "cheer" : "idle"} />
-              <p className="mt-3 font-display text-lg font-semibold">
-                {unitDone ? "Course complete. You're in full bloom!" : doneCount === 0 ? "Hi! I'm Pip. Let's grow some math skills." : "Nice growing! Ready for the next one?"}
+          <aside className="hidden lg:flex w-80 shrink-0 flex-col gap-5 self-start">
+            <div className="rounded-3xl border-2 border-mist bg-paper p-5 flex items-center gap-4">
+              <Pip size={70} mood={unitDone ? "cheer" : streak.atRisk ? "sad" : "idle"} />
+              <p className="font-display text-lg font-semibold leading-snug">
+                {unitDone
+                  ? "Course complete. You're in full bloom!"
+                  : doneCount === 0
+                    ? "Hi! I'm Pip. Let's grow some math skills."
+                    : streak.atRisk
+                      ? "I'm thirsty! One lesson keeps our streak going."
+                      : "Nice growing! Ready for the next one?"}
               </p>
             </div>
+            <StreakCard />
+            <DailyGoalCard />
             <div className="rounded-3xl border-2 border-mist bg-paper p-5">
               <p className="font-display font-semibold text-ink-soft uppercase text-sm tracking-wider">{unit.title}</p>
               <p className="font-display text-3xl font-bold mt-1">
