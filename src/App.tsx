@@ -1,0 +1,32 @@
+import { useEffect } from "react";
+import { LessonScreen } from "./screens/LessonScreen";
+import { PathScreen } from "./screens/PathScreen";
+import { SummaryScreen } from "./screens/SummaryScreen";
+import { useApp } from "./stores/app";
+import { useProfile } from "./stores/profile";
+
+export function App() {
+  const screen = useApp((s) => s.screen);
+  const { profile, error, load } = useProfile();
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <>
+      {error && (
+        <div role="alert" className="fixed top-3 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-coral-light px-4 py-2 text-coral-dark">
+          {error}
+        </div>
+      )}
+      {!profile ? null : screen.name === "path" ? (
+        <PathScreen />
+      ) : screen.name === "lesson" ? (
+        <LessonScreen key={screen.lessonId} lessonId={screen.lessonId} />
+      ) : (
+        <SummaryScreen score={screen.score} />
+      )}
+    </>
+  );
+}

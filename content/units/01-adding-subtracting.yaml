@@ -1,0 +1,138 @@
+# Unit 1: content is plain YAML so non-developers can add units.
+# Templates use {expr} placeholders; answer/distractors/constraints are expressions.
+id: unit-1
+title: "Unit 1 · Add & Subtract"
+description: "Build fast, confident addition and subtraction up to 20."
+
+skills:
+  - id: add-10
+    title: "Adding to 10"
+    icon: "➕"
+    lessons:
+      - { id: add-10-1, title: "First sums", templates: [add10-mc, add10-num], questionCount: 8 }
+      - { id: add-10-2, title: "Seed counting", templates: [add10-num, add10-story], questionCount: 8 }
+  - id: sub-10
+    title: "Taking away"
+    icon: "➖"
+    lessons:
+      - { id: sub-10-1, title: "Take away", templates: [sub10-mc, sub10-num], questionCount: 8 }
+      - { id: sub-10-2, title: "How many left?", templates: [sub10-num, sub10-story], questionCount: 8 }
+  - id: add-20
+    title: "Make a ten"
+    icon: "🔟"
+    lessons:
+      - { id: add-20-1, title: "Bridging ten", templates: [add20-mc, add20-num], questionCount: 8 }
+  - id: missing
+    title: "Missing numbers"
+    icon: "❓"
+    lessons:
+      - { id: missing-1, title: "Find the gap", templates: [missing-add, missing-sub], questionCount: 8 }
+
+templates:
+  - id: add10-mc
+    type: multiple_choice
+    skill: add-10
+    difficulty: 1
+    params: { a: { int: [0, 9] }, b: { int: [1, 9] } }
+    constraints: ["a + b <= 10"]
+    prompt: "What is {a} + {b}?"
+    answer: "a + b"
+    distractors: ["a + b + 1", "a + b - 1", "abs(a - b)"]
+    explain: "Start at {a} and count on {b}: that lands on {a + b}."
+
+  - id: add10-num
+    type: numeric
+    skill: add-10
+    difficulty: 1
+    params: { a: { int: [1, 9] }, b: { int: [1, 9] } }
+    constraints: ["a + b <= 10"]
+    prompt: "{a} + {b} = ?"
+    answer: "a + b"
+    explain: "Start with the bigger number, {max(a, b)}, and count on {min(a, b)}: {a + b}."
+
+  - id: add10-story
+    type: numeric
+    skill: add-10
+    difficulty: 2
+    params: { a: { int: [1, 7] }, b: { int: [1, 6] } }
+    constraints: ["a + b <= 10"]
+    prompt: "Pip has {a} seeds and finds {b} more. How many seeds does Pip have now?"
+    answer: "a + b"
+    explain: "Finding more means adding: {a} + {b} = {a + b} seeds."
+
+  - id: sub10-mc
+    type: multiple_choice
+    skill: sub-10
+    difficulty: 1
+    params: { a: { int: [2, 10] }, b: { int: [1, 9] } }
+    constraints: ["b <= a"]
+    prompt: "What is {a} − {b}?"
+    answer: "a - b"
+    distractors: ["a + b", "a - b + 1", "a - b - 1"]
+    explain: "Start at {a} and count back {b}: that lands on {a - b}."
+
+  - id: sub10-num
+    type: numeric
+    skill: sub-10
+    difficulty: 1
+    params: { a: { int: [2, 10] }, b: { int: [1, 9] } }
+    constraints: ["b < a"]
+    prompt: "{a} − {b} = ?"
+    answer: "a - b"
+    explain: "Think addition: {b} + what = {a}? It's {a - b}."
+
+  - id: sub10-story
+    type: numeric
+    skill: sub-10
+    difficulty: 2
+    params: { a: { int: [4, 10] }, b: { int: [1, 6] } }
+    constraints: ["b < a"]
+    prompt: "There are {a} flowers. Bees visit {b} of them. How many flowers have no bee?"
+    answer: "a - b"
+    explain: "Take the visited ones away: {a} − {b} = {a - b}."
+
+  - id: add20-mc
+    type: multiple_choice
+    skill: add-20
+    difficulty: 2
+    params: { a: { int: [5, 9] }, b: { int: [2, 9] } }
+    constraints: ["a + b > 10"]
+    derive: { need: "10 - a", rest: "b - (10 - a)" }
+    prompt: "What is {a} + {b}?"
+    answer: "a + b"
+    distractors: ["a + b - 10", "a + b + 1", "a + b - 1"]
+    explain: "Make a ten: {a} + {need} = 10. That leaves {rest} of the {b}, so 10 + {rest} = {a + b}."
+
+  - id: add20-num
+    type: numeric
+    skill: add-20
+    difficulty: 2
+    params: { a: { int: [5, 9] }, b: { int: [2, 9] } }
+    constraints: ["a + b > 10"]
+    derive: { need: "10 - a", rest: "b - (10 - a)" }
+    prompt: "{a} + {b} = ?"
+    answer: "a + b"
+    explain: "Make a ten: {a} + {need} = 10, plus the {rest} left over = {a + b}."
+
+  - id: missing-add
+    type: numeric
+    skill: missing
+    difficulty: 3
+    params: { a: { int: [1, 12] }, b: { int: [1, 8] } }
+    derive: { sum: "a + b" }
+    constraints: ["sum <= 20"]
+    prompt: "{a} + __ = {sum}"
+    answer: "b"
+    explain: "What gets you from {a} to {sum}? {sum} − {a} = {b}."
+
+  - id: missing-sub
+    type: multiple_choice
+    skill: missing
+    difficulty: 3
+    params: { a: { int: [5, 15] }, b: { int: [1, 9] } }
+    derive: { d: "a - b" }
+    constraints: ["d >= 1"]
+    prompt: "{a} − __ = {d}"
+    answer: "b"
+    distractors: ["a + d", "b + 1", "b - 1"]
+    explain: "How far is it from {d} up to {a}? {a} − {d} = {b}."
