@@ -18,6 +18,7 @@ export interface Q {
 }
 
 type Hook = {
+  sounds: string[];
   session: { getState(): { lesson: { queue: { question: Q }[] } | null } };
   openLesson(id: string): void;
 };
@@ -105,14 +106,19 @@ export async function answer(page: Page, q: Q, correct: boolean) {
  * missFirst: answer the first question wrong once (then right when it comes back). Returns the
  * ids of every question seen, in order of first appearance.
  */
-export async function playOpenLesson(page: Page, { missFirst = false } = {}): Promise<{ seen: Q[]; missed: Q[] }> {
+export async function playOpenLesson(
+  page: Page,
+  { missFirst = false, miss = missFirst ? 1 : 0 } = {},
+): Promise<{ seen: Q[]; missed: Q[] }> {
   const seen: Q[] = [];
   const missed: Q[] = [];
   for (let i = 0; i < 40; i++) {
     const q = await currentQuestion(page);
     if (!q) break;
-    if (!seen.some((s) => s.id === q.id)) seen.push(q);
-    const wrong = missFirst && missed.length === 0;
+    const isNew = !seen.some((s) => s.id === q.id);
+    if (isNew) seen.push(q);
+    // Miss the first `miss` new questions once each; retries are answered right.
+    const wrong = isNew && missed.length < miss;
     if (wrong) missed.push(q);
     await answer(page, q, !wrong);
     await page.keyboard.press("Enter");
@@ -127,4 +133,9 @@ export async function playOpenLesson(page: Page, { missFirst = false } = {}): Pr
 export async function playLesson(page: Page, lessonId: string) {
   await openLesson(page, lessonId);
   return playOpenLesson(page);
+}
+
+/** Sounds played so far (newest last), from the dev hook. */
+export async function soundsPlayed(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...(window as unknown as { __numbloom: Hook }).__numbloom.sounds]);
 }

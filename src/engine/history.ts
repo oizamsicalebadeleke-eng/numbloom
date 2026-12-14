@@ -36,7 +36,13 @@ export function byCompletion(history: HistoryAttempt[]): HistoryAttempt[][] {
  * fixed when a LATER lesson gets it right on the first try.
  */
 export function outstandingMistakes(history: HistoryAttempt[]): Mistake[] {
+  return mistakeLedger(history).open;
+}
+
+/** Open mistakes (most recent first) and how many have ever been fixed. */
+export function mistakeLedger(history: HistoryAttempt[]): { open: Mistake[]; fixed: number } {
   const open = new Map<string, Mistake>();
+  let fixed = 0;
   for (const lesson of byCompletion(history)) {
     const missed = new Set<string>();
     const firstTryRight = new Set<string>();
@@ -49,10 +55,10 @@ export function outstandingMistakes(history: HistoryAttempt[]): Mistake[] {
       if (missed.has(key)) {
         open.delete(key); // re-insert so Map order tracks the latest miss
         open.set(key, { key, templateId: a.templateId, skillId: a.skillId, seed: a.seed, lean: a.lean, lastMissedAt: a.completedAt });
-      } else if (firstTryRight.has(key)) {
-        open.delete(key);
+      } else if (firstTryRight.has(key) && open.delete(key)) {
+        fixed++;
       }
     }
   }
-  return [...open.values()].reverse();
+  return { open: [...open.values()].reverse(), fixed };
 }

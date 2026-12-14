@@ -1,6 +1,7 @@
 import type { HistoryAttempt } from "../engine/history";
+import type { LeagueWeek } from "../engine/league";
 import { parseCard, serializeCard, type SkillCard } from "../engine/srs";
-import { now, uuid, type CompletionInput, type Profile, type Repo } from "./repo";
+import { now, uuid, type CompletionInput, type CompletionSummary, type Profile, type Repo } from "./repo";
 
 /**
  * Browser fallback (plain `npm run dev` and Playwright). Same contract as SqliteRepo,
@@ -15,12 +16,17 @@ interface Stored {
     lessonId: string;
     day: string;
     xp: number;
+    accuracy: number;
+    perfect: boolean;
     completedAt: string;
     attempts: CompletionInput["attempts"];
   }[];
   frozenDays: string[];
   /** Skill id → FSRS card JSON. */
   cards: Record<string, string>;
+  leagueWeeks: LeagueWeek[];
+  /** Achievement id → unlocked at. */
+  achievements: Record<string, string>;
 }
 
 export class LocalRepo implements Repo {
@@ -33,8 +39,12 @@ export class LocalRepo implements Repo {
       s.profile.freezesOwned ??= 0;
       s.frozenDays ??= [];
       s.cards ??= {};
+      s.leagueWeeks ??= [];
+      s.achievements ??= {};
       for (const c of s.completions) {
         c.day ??= c.completedAt.slice(0, 10);
+        c.accuracy ??= 1;
+        c.perfect ??= false;
         for (const a of c.attempts) a.lean ??= 0;
       }
       return s;
@@ -44,6 +54,8 @@ export class LocalRepo implements Repo {
       completions: [],
       frozenDays: [],
       cards: {},
+      leagueWeeks: [],
+      achievements: {},
     };
     this.write(fresh);
     return fresh;
@@ -69,7 +81,11 @@ export class LocalRepo implements Repo {
   }
 
   async saveCompletion(_profileId: string, { lessonId, day, score, attempts }: CompletionInput): Promise<void> {
-    this.update((s) => s.completions.push({ id: uuid(), lessonId, day, xp: score.xp, completedAt: now(), attempts }));
+    this.update((s) =>
+      s.completions.push({
+        id: uuid(), lessonId, day, xp: score.xp, accuracy: score.accuracy, perfect: score.perfect, completedAt: now(), attempts,
+      }),
+    );
   }
 
   async xpByDay(): Promise<Record<string, number>> {
@@ -119,6 +135,32 @@ export class LocalRepo implements Repo {
   async saveSkillCards(_profileId: string, cards: Record<string, SkillCard>): Promise<void> {
     this.update((s) => {
       for (const [id, card] of Object.entries(cards)) s.cards[id] = serializeCard(card);
+    });
+  }
+
+  async completions(): Promise<CompletionSummary[]> {
+    return [...this.read().completions]
+      .sort((a, b) => a.completedAt.localeCompare(b.completedAt))
+      .map(({ lessonId, day, xp, accuracy, perfect, completedAt }) => ({ lessonId, day, xp, accuracy, perfect, completedAt }));
+  }
+
+  async leagueWeeks(): Promise<LeagueWeek[]> {
+    return [...this.read().leagueWeeks].sort((a, b) => a.week.localeCompare(b.week));
+  }
+
+  async saveLeagueWeeks(_profileId: string, weeks: LeagueWeek[]): Promise<void> {
+    this.update((s) => {
+      for (const w of weeks) if (!s.leagueWeeks.some((x) => x.week === w.week)) s.leagueWeeks.push(w);
+    });
+  }
+
+  async achievements(): Promise<Record<string, string>> {
+    return this.read().achievements;
+  }
+
+  async unlockAchievements(_profileId: string, ids: string[], at: string): Promise<void> {
+    this.update((s) => {
+      for (const id of ids) s.achievements[id] ??= at;
     });
   }
 }

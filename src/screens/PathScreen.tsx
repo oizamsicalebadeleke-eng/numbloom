@@ -1,10 +1,17 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pip } from "../components/Pip";
+import { AchievementsCard } from "../components/achievements";
+import { LeagueBadge, LeagueCard, ordinal } from "../components/league";
 import { LevelNote, NeedsWater, PracticeCard } from "../components/practice";
 import { DailyGoalCard, FreezeIcon, StreakBadge, StreakCard } from "../components/progress";
 import { Button, InfiniteHeart, XpBadge } from "../components/ui";
 import { pathLessons, units, type PathLesson } from "../content";
+import { passedCheckpoints } from "../derived";
+import { TIERS, outcomeFor } from "../engine/league";
+import { CHECKPOINT_PASS, CHECKPOINT_QUESTIONS, checkpointId } from "../engine/practice";
+import type { Unit } from "../engine/types";
+import { play } from "../sound";
 import { useApp } from "../stores/app";
 import { usePractice, useProfile, useProgress } from "../stores/profile";
 import { useSettings } from "../stores/settings";
@@ -15,7 +22,8 @@ type NodeStatus = "done" | "current" | "locked";
 const wind = (i: number) => Math.round(Math.sin(i * 0.9) * 76);
 
 export function PathScreen() {
-  const { profile, completed, freezesJustUsed, dismissFreezeNotice } = useProfile();
+  const { profile, completed, completions, freezesJustUsed, dismissFreezeNotice, leagueNotice, dismissLeagueNotice } = useProfile();
+  const passed = passedCheckpoints(completions);
   const { streak } = useProgress();
   const { dueSkills, leanFor } = usePractice();
   const go = useApp((s) => s.go);
@@ -31,7 +39,12 @@ export function PathScreen() {
   const unit = unitDone ? units.at(-1)! : pathLessons[firstOpen].unit;
   const unitLessons = pathLessons.filter((l) => l.unit.id === unit.id);
   const unitDoneCount = unitLessons.filter((l) => completed.has(l.lesson.id)).length;
-  const { timersOn, setTimersOn } = useSettings();
+  const { timersOn, setTimersOn, soundOn, setSoundOn } = useSettings();
+
+  // A league week just ended with a promotion: a little fanfare with the notice.
+  useEffect(() => {
+    if (leagueNotice?.outcome === "promoted") play("promote");
+  }, [leagueNotice]);
 
   return (
     <div className="h-full flex flex-col">
@@ -41,6 +54,7 @@ export function PathScreen() {
           <span className="font-display text-3xl font-bold text-leaf">numbloom</span>
         </div>
         <div className="flex items-center gap-6">
+          <LeagueBadge />
           <StreakBadge />
           <XpBadge xp={profile?.totalXp ?? 0} />
           <InfiniteHeart />
@@ -62,6 +76,7 @@ export function PathScreen() {
                 </button>
               </div>
             )}
+            {leagueNotice && <LeagueNotice week={leagueNotice} onDismiss={dismissLeagueNotice} />}
             <PracticeCard />
             {units.map((unit) => {
               const lessons = pathLessons.filter((l) => l.unit.id === unit.id);
@@ -120,14 +135,25 @@ export function PathScreen() {
                         </li>
                       );
                     })}
-                    <li className="mt-4" style={{ transform: `translateX(${wind(lessons.at(-1)!.index + 1)}px)` }}>
-                      <div
-                        title="Unit checkpoint: coming in a later slice"
-                        className={`flex h-24 w-24 items-center justify-center rounded-3xl border-4 text-5xl
-                          ${unitComplete ? "border-sun-dark bg-sun" : "border-mist-dark bg-mist grayscale opacity-70"}`}
-                      >
-                        🏆
-                      </div>
+                    <li
+                      className={`relative mt-4 ${openId === checkpointId(unit.id) ? "z-20" : ""}`}
+                      style={{ transform: `translateX(${wind(lessons.at(-1)!.index + 1)}px)` }}
+                    >
+                      <CheckpointNode
+                        unit={unit}
+                        state={
+                          passed.has(unit.id)
+                            ? "passed"
+                            : unitComplete
+                              ? "ready"
+                              : !unitDone && pathLessons[firstOpen].unit.id === unit.id
+                                ? "testout"
+                                : "locked"
+                        }
+                        open={openId === checkpointId(unit.id)}
+                        onToggle={() => setOpenId(openId === checkpointId(unit.id) ? null : checkpointId(unit.id))}
+                        onStart={() => go({ name: "lesson", lessonId: checkpointId(unit.id) })}
+                      />
                     </li>
                   </ol>
                 </section>
@@ -150,6 +176,8 @@ export function PathScreen() {
             </div>
             <StreakCard />
             <DailyGoalCard />
+            <LeagueCard />
+            <AchievementsCard />
             <div className="rounded-3xl border-2 border-mist bg-paper p-5">
               <p className="font-display font-semibold text-ink-soft uppercase text-sm tracking-wider">{unit.title}</p>
               <p className="font-display text-3xl font-bold mt-1">
@@ -160,22 +188,15 @@ export function PathScreen() {
                 <div className="h-full bg-sun rounded-full" style={{ width: `${(unitDoneCount / unitLessons.length) * 100}%` }} />
               </div>
             </div>
-            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-3xl border-2 border-mist bg-paper p-5">
-              <span>
-                <span className="block font-display font-semibold">Speed-round timers</span>
-                <span className="text-sm text-ink-soft">Turn off to take every lesson at your own pace.</span>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
+            <div className="flex flex-col gap-4 rounded-3xl border-2 border-mist bg-paper p-5">
+              <Switch
+                label="Speed-round timers"
+                hint="Turn off to take every lesson at your own pace."
                 checked={timersOn}
-                onChange={(e) => setTimersOn(e.target.checked)}
-                className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-mist-dark transition-colors
-                  before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition-transform
-                  checked:bg-leaf checked:before:translate-x-5.5"
-                aria-label="Speed-round timers"
+                onChange={setTimersOn}
               />
-            </label>
+              <Switch label="Sound effects" hint="Chimes for answers, lessons and unlocks." checked={soundOn} onChange={setSoundOn} />
+            </div>
           </aside>
         </div>
       </div>
@@ -275,5 +296,117 @@ function LessonCard({
         </>
       )}
     </motion.div>
+  );
+}
+
+function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3">
+      <span>
+        <span className="block font-display font-semibold">{label}</span>
+        <span className="text-sm text-ink-soft">{hint}</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-mist-dark transition-colors
+          before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition-transform
+          checked:bg-leaf checked:before:translate-x-5.5"
+        aria-label={label}
+      />
+    </label>
+  );
+}
+
+function LeagueNotice({ week, onDismiss }: { week: { tier: number; rank: number; outcome: string }; onDismiss: () => void }) {
+  const from = TIERS[week.tier];
+  const to = TIERS[outcomeFor(week.rank, week.tier).tier];
+  const text =
+    week.outcome === "promoted"
+      ? `Last week you finished ${ordinal(week.rank)} in ${from.name} and moved up to ${to.name}!`
+      : week.outcome === "demoted"
+        ? `Last week you finished ${ordinal(week.rank)} in ${from.name}, so you're in ${to.name} this week. You'll bounce back!`
+        : `Last week you finished ${ordinal(week.rank)} in ${from.name}. You're staying put this week.`;
+  return (
+    <div
+      role="status"
+      data-testid="league-notice"
+      data-outcome={week.outcome}
+      className={`mb-6 flex items-center gap-3 rounded-2xl border-2 px-4 py-3
+        ${week.outcome === "promoted" ? "border-sun-dark bg-sun-light" : "border-mist bg-paper"}`}
+    >
+      <span className="text-3xl" aria-hidden>
+        {to.icon}
+      </span>
+      <p className="flex-1">{text}</p>
+      <button type="button" onClick={onDismiss} className="font-display font-semibold text-leaf cursor-pointer">
+        OK
+      </button>
+    </div>
+  );
+}
+
+type CheckpointState = "passed" | "ready" | "testout" | "locked";
+
+function CheckpointNode({
+  unit,
+  state,
+  open,
+  onToggle,
+  onStart,
+}: {
+  unit: Unit;
+  state: CheckpointState;
+  open: boolean;
+  onToggle: () => void;
+  onStart: () => void;
+}) {
+  const label = { passed: "passed", ready: "ready", testout: "test out available", locked: "locked" }[state];
+  const pct = Math.round(CHECKPOINT_PASS * 100);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={`${unit.title} checkpoint (${label})`}
+        data-state={state}
+        className={`flex h-24 w-24 items-center justify-center rounded-3xl border-4 text-5xl cursor-pointer transition-transform active:translate-y-1
+          ${state === "passed" ? "border-sun-dark bg-sun shadow-[0_6px_0_var(--color-sun-dark)]" : ""}
+          ${state === "ready" ? "border-leaf-dark bg-leaf-light shadow-[0_6px_0_var(--color-leaf-dark)] animate-pulse" : ""}
+          ${state === "testout" ? "border-mist-dark bg-paper shadow-[0_6px_0_var(--color-mist-dark)]" : ""}
+          ${state === "locked" ? "border-mist-dark bg-mist grayscale opacity-70" : ""}`}
+      >
+        🏆
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -6, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.95 }}
+            className={`absolute left-1/2 top-full z-10 mt-4 w-72 -translate-x-1/2 rounded-2xl p-4 text-left
+              ${state === "locked" ? "bg-mist text-ink-soft" : "bg-leaf text-white"}`}
+          >
+            <p className="font-display text-xl font-semibold">
+              {state === "testout" ? "Know this already?" : "Unit checkpoint"}
+            </p>
+            <p className="mt-1 text-sm opacity-90">
+              {state === "passed" && "Trophy earned! Take it again any time to keep it sharp."}
+              {state === "ready" && `${CHECKPOINT_QUESTIONS} questions from the whole unit. Score ${pct}% first time to earn the trophy.`}
+              {state === "testout" &&
+                `Test out: score ${pct}% on ${CHECKPOINT_QUESTIONS} questions from this unit and every lesson in it is ticked off.`}
+              {state === "locked" && "Reach this unit to take its checkpoint."}
+            </p>
+            {state !== "locked" && (
+              <Button variant={state === "passed" ? "sun" : "ghost"} className={`mt-4 w-full ${state === "passed" ? "" : "!text-leaf"}`} onClick={onStart} autoFocus>
+                {state === "testout" ? "Test out" : "Start checkpoint"}
+              </Button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

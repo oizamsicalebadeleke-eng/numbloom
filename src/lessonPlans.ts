@@ -1,14 +1,14 @@
-import { findLesson, pathLessons, templatesById } from "./content";
+import { findLesson, pathLessons, templatesById, units } from "./content";
 import { skillLean } from "./engine/adaptive";
 import { buildLesson } from "./engine/generator";
 import { outstandingMistakes } from "./engine/history";
-import { MISTAKES_ID, REVIEW_ID, buildMistakes, buildReview } from "./engine/practice";
+import { CHECKPOINT_QUESTIONS, MISTAKES_ID, REVIEW_ID, buildMistakes, buildReview, checkpointUnit } from "./engine/practice";
 import { newSeed } from "./engine/rng";
 import { pickReviewSkills } from "./engine/srs";
 import type { Question, Template } from "./engine/types";
 import { useProfile } from "./stores/profile";
 
-export type LessonKind = "path" | "review" | "mistakes";
+export type LessonKind = "path" | "review" | "mistakes" | "checkpoint";
 
 /** Everything the lesson screen needs to run one lesson. */
 export interface LessonPlan {
@@ -48,6 +48,26 @@ export function planLesson(lessonId: string, seed = newSeed()): LessonPlan | nul
   if (lessonId === MISTAKES_ID) {
     const questions = buildMistakes(outstandingMistakes(history), templatesById);
     return questions.length ? { id: lessonId, kind: "mistakes", title: "Fix mistakes", questions, timeLimitSec: null } : null;
+  }
+
+  const unitId = checkpointUnit(lessonId);
+  if (unitId) {
+    const unit = units.find((u) => u.id === unitId);
+    if (!unit) return null;
+    // Every skill in the unit, at the content's own difficulty: a checkpoint measures, it doesn't adapt.
+    const skills = unit.skills.map((skill) => ({
+      skillId: skill.id,
+      templates: [...new Set(skill.lessons.flatMap((l) => l.templates))].flatMap((id) => templatesById.get(id) ?? []),
+      lean: 0,
+    }));
+    const finished = unit.skills.every((sk) => sk.lessons.every((l) => completed.has(l.id)));
+    return {
+      id: lessonId,
+      kind: "checkpoint",
+      title: finished ? "Checkpoint" : "Test out",
+      questions: buildReview(skills, seed, CHECKPOINT_QUESTIONS),
+      timeLimitSec: null,
+    };
   }
 
   const found = findLesson(lessonId);

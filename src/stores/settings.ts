@@ -6,6 +6,8 @@ interface SettingsStore {
   /** Speed-round timers. Off = every lesson is untimed (timed maths makes some learners anxious). */
   timersOn: boolean;
   setTimersOn: (on: boolean) => void;
+  soundOn: boolean;
+  setSoundOn: (on: boolean) => void;
 }
 
 export const useSettings = create<SettingsStore>()(
@@ -13,6 +15,8 @@ export const useSettings = create<SettingsStore>()(
     (set) => ({
       timersOn: true,
       setTimersOn: (timersOn) => set({ timersOn }),
+      soundOn: true,
+      setSoundOn: (soundOn) => set({ soundOn }),
     }),
     { name: "numbloom:settings" },
   ),

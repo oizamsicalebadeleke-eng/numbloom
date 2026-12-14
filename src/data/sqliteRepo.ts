@@ -1,7 +1,8 @@
 import Database from "@tauri-apps/plugin-sql";
 import type { HistoryAttempt } from "../engine/history";
+import type { LeagueWeek, WeekOutcome } from "../engine/league";
 import { parseCard, serializeCard, type SkillCard } from "../engine/srs";
-import { now, uuid, type CompletionInput, type Profile, type Repo } from "./repo";
+import { now, uuid, type CompletionInput, type CompletionSummary, type Profile, type Repo } from "./repo";
 
 // Tables are created by migrations registered in src-tauri/src/lib.rs.
 const DB_URL = "sqlite:numbloom.db";
@@ -205,6 +206,65 @@ export class SqliteRepo implements Repo {
          ON CONFLICT (profile_id, skill_id)
          DO UPDATE SET due = excluded.due, card = excluded.card, updated_at = excluded.updated_at, deleted = 0`,
         [uuid(), profileId, skillId, card.due.toISOString(), serializeCard(card), now()],
+      );
+    }
+  }
+
+  async completions(profileId: string): Promise<CompletionSummary[]> {
+    const db = await this.conn();
+    const rows = await db.select<
+      { lesson_id: string; day: string; xp_earned: number; accuracy: number; perfect: number; completed_at: string }[]
+    >(
+      `SELECT lesson_id, day, xp_earned, accuracy, perfect, completed_at FROM lesson_completion
+        WHERE profile_id = $1 AND deleted = 0 ORDER BY completed_at`,
+      [profileId],
+    );
+    return rows.map((r) => ({
+      lessonId: r.lesson_id,
+      day: r.day,
+      xp: r.xp_earned,
+      accuracy: r.accuracy,
+      perfect: !!r.perfect,
+      completedAt: r.completed_at,
+    }));
+  }
+
+  async leagueWeeks(profileId: string): Promise<LeagueWeek[]> {
+    const db = await this.conn();
+    const rows = await db.select<{ week: string; tier: number; rank: number; xp: number; outcome: WeekOutcome }[]>(
+      "SELECT week, tier, rank, xp, outcome FROM league_week WHERE profile_id = $1 AND deleted = 0 ORDER BY week",
+      [profileId],
+    );
+    return rows;
+  }
+
+  async saveLeagueWeeks(profileId: string, weeks: LeagueWeek[]): Promise<void> {
+    const db = await this.conn();
+    for (const w of weeks) {
+      await db.execute(
+        `INSERT OR IGNORE INTO league_week (id, profile_id, week, tier, rank, xp, outcome, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [uuid(), profileId, w.week, w.tier, w.rank, w.xp, w.outcome, now()],
+      );
+    }
+  }
+
+  async achievements(profileId: string): Promise<Record<string, string>> {
+    const db = await this.conn();
+    const rows = await db.select<{ achievement_id: string; unlocked_at: string }[]>(
+      "SELECT achievement_id, unlocked_at FROM achievement WHERE profile_id = $1 AND deleted = 0",
+      [profileId],
+    );
+    return Object.fromEntries(rows.map((r) => [r.achievement_id, r.unlocked_at]));
+  }
+
+  async unlockAchievements(profileId: string, ids: string[], at: string): Promise<void> {
+    const db = await this.conn();
+    for (const id of ids) {
+      await db.execute(
+        `INSERT OR IGNORE INTO achievement (id, profile_id, achievement_id, unlocked_at, updated_at)
+         VALUES ($1, $2, $3, $4, $4)`,
+        [uuid(), profileId, id, at],
       );
     }
   }

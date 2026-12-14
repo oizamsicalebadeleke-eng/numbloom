@@ -8,10 +8,14 @@ import { MAX_TRIES, currentQuestion, progress } from "../engine/lessonRunner";
 import { scoreLesson } from "../engine/xp";
 import { KEY_HINTS, QuestionView, bubbleText } from "../questions/QuestionView";
 import { planLesson } from "../lessonPlans";
+import { play } from "../sound";
 import { useApp } from "../stores/app";
 import { useProfile } from "../stores/profile";
 import { useSession } from "../stores/session";
 import { useSettings } from "../stores/settings";
+
+/** Consecutive first-try answers before Pip starts counting the combo. */
+const COMBO_FROM = 3;
 
 const PRAISE = ["Nice work!", "Spot on!", "You've got it!", "Blooming brilliant!", "Exactly right!", "Smooth!"];
 
@@ -37,7 +41,23 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
   const last = lesson?.last ?? null;
   const ready = !!question && phase === "answering" && canSubmit(question, answer);
   const attemptCount = lesson?.attempts.length ?? 0;
-  const praise = useMemo(() => PRAISE[attemptCount % PRAISE.length], [attemptCount]);
+  // Right first time, several in a row: Pip gets excited and the chime climbs.
+  const combo = useMemo(() => {
+    const attempts = lesson?.attempts ?? [];
+    let n = 0;
+    for (let i = attempts.length - 1; i >= 0 && attempts[i].correct && attempts[i].firstTry; i--) n++;
+    return n;
+  }, [lesson?.attempts]);
+  const praise = useMemo(
+    () => (combo >= COMBO_FROM ? `${combo} in a row!` : PRAISE[attemptCount % PRAISE.length]),
+    [attemptCount, combo],
+  );
+
+  useEffect(() => {
+    if (phase === "feedback" && last) play(last.correct ? "correct" : "wrong", combo);
+    // Only when an answer is checked: attemptCount changes exactly then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attemptCount]);
   const limit = timersOn ? timeLimitSec : null;
   const { remaining, timedOut } = useQuestionTimer(limit, phase === "answering", `${question?.id}:${attemptCount}`, check);
 
@@ -76,7 +96,8 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
     return <div className="h-full flex items-center justify-center"><Pip mood="cheer" /></div>;
   }
 
-  const mood: PipMood = phase === "feedback" ? (last?.correct ? "happy" : "sad") : "idle";
+  const mood: PipMood =
+    phase === "feedback" ? (last?.correct ? (combo >= COMBO_FROM ? "cheer" : "happy") : "sad") : "idle";
   const retiring = phase === "feedback" && !last?.correct && tries >= MAX_TRIES;
 
   return (
@@ -145,7 +166,10 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
           {phase === "feedback" && last ? (
             <motion.div initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="flex-1" role="status" data-testid="feedback">
               {last.correct ? (
-                <p className="font-display text-3xl font-bold text-leaf">{praise}</p>
+                <p className="font-display text-3xl font-bold text-leaf" data-combo={combo >= COMBO_FROM ? combo : undefined}>
+                  {praise}
+                  {combo >= COMBO_FROM && " 🔥"}
+                </p>
               ) : (
                 <>
                   <p className="font-display text-2xl font-bold text-coral-dark">

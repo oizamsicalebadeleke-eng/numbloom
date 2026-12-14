@@ -35,3 +35,17 @@ export function buildMistakes(mistakes: Mistake[], templates: Map<string, Templa
     .slice(0, max)
     .map((m) => generateQuestion(templates.get(m.templateId)!, m.seed, m.lean));
 }
+
+/**
+ * Unit checkpoints: a longer mixed test over a whole unit. Pass it after the unit to earn the
+ * trophy, or before finishing the unit to test out and skip ahead.
+ */
+export const CHECKPOINT_PREFIX = "checkpoint:";
+export const CHECKPOINT_QUESTIONS = 15;
+/** First-try accuracy needed to pass. */
+export const CHECKPOINT_PASS = 0.8;
+
+export const checkpointId = (unitId: string) => `${CHECKPOINT_PREFIX}${unitId}`;
+export const checkpointUnit = (lessonId: string) =>
+  lessonId.startsWith(CHECKPOINT_PREFIX) ? lessonId.slice(CHECKPOINT_PREFIX.length) : null;
+export const checkpointPassed = (accuracy: number) => accuracy >= CHECKPOINT_PASS - 1e-9;

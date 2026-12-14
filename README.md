@@ -4,17 +4,42 @@ Bite-sized math practice for the desktop. Lessons are short, the path winds, and
 
 ## Run it
 
-You need Node 20+ and Rust (stable). On Linux you also need the WebKit libraries:
+You need **Node 20+** and **Rust** (stable), plus a few OS-specific bits.
+
+**Windows (PowerShell):**
+
+1. Install Node 20+ from nodejs.org (the LTS installer).
+2. Install Rust with `rustup` from rustup.rs. When it asks, let it install the **Visual Studio C++ Build Tools** (the "Desktop development with C++" workload); Rust needs them on Windows.
+3. WebView2 is already on Windows 10 and 11, so there's nothing to do there.
+4. Then, in PowerShell, one command per line:
+
+```powershell
+git clone https://github.com/oizamsicalebadeleke-eng/numbloom
+cd numbloom
+npm install
+npm run tauri dev
+```
+
+The first `tauri dev` compiles the Rust side and takes a few minutes; after that it starts in seconds.
+If PowerShell refuses to run `npm` with an "execution policy" error, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
+Windows PowerShell 5.1 (the built-in blue one) doesn't understand `&&`: run commands one at a time,
+or use PowerShell 7 (`winget install Microsoft.PowerShell`), where `&&` works.
+
+**macOS:** `xcode-select --install`, then the same four commands in Terminal.
+
+**Linux (Debian/Ubuntu):**
 
 ```bash
-# Linux only (Debian/Ubuntu)
 sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev build-essential libssl-dev
 ```
 
+then the same commands. Other useful ones:
+
 ```bash
-npm install
-npm run tauri dev      # desktop app (SQLite progress, hot reload)
 npm run dev            # browser only at http://localhost:1420 (progress in localStorage)
+npm test               # unit tests
+npm run e2e            # browser tests (first time: npx playwright install chromium)
 ```
 
 | Command | What it does |
@@ -41,6 +66,13 @@ The rules are in `src/engine/streak.ts`, with tests that also run under other ti
 - **Adaptive difficulty:** each skill gets a *lean* from -1 to 1, based on your last 20 first-try answers on it (6 needed before it kicks in). It aims for about 80% first-try accuracy. The lean skews how numbers are drawn (in every template, bigger params mean harder numbers) and which templates fill a lesson. The lesson card tells you when Pip has eased off or turned it up.
 
 Engine code: `src/engine/srs.ts`, `history.ts`, `adaptive.ts`, `practice.ts`. `src/lessonPlans.ts` turns a lesson id (`review`, `mistakes` or a path lesson) into questions for this learner.
+
+## Leagues, achievements, checkpoints
+
+- **Leagues:** six tiers (Seed → Sprout → Bud → Bloom → Blossom → Grove). Weeks run Monday to Monday, changing over at 3am. You join a week by earning XP in it. Your 19 rivals are bots generated from your profile, the week and the tier, and their XP is a pure function of the clock, so no server and nothing stored. At the week's end the top 5 move up and the bottom 5 move down. Bots are tuned so a lesson a day usually lifts you out of Seed League, and the top tiers need real effort (`src/engine/league.test.ts` pins this down).
+- **Achievements:** 16 milestones, each a threshold on a stat (lessons, perfect lessons, longest streak, XP, speed rounds, reviews, mistakes fixed, units, checkpoints, promotions, league wins), with progress shown on the achievements screen.
+- **Unit checkpoints:** the 🏆 at the end of each unit is a 15-question test across the whole unit. Score 80% first time to pass. Take it after the unit for the trophy, or before finishing it to **test out**: every lesson in the unit is ticked off and the next unit opens.
+- **Pip and sound:** three first-try answers in a row and Pip starts counting the combo. Sounds are synthesised with Web Audio (no audio files) and can be switched off. Confetti respects the system's reduced-motion setting.
 
 ## Layout
 

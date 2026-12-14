@@ -1,9 +1,13 @@
 import { motion } from "framer-motion";
-import { useEffect } from "react";
-import { Pip } from "../components/Pip";
+import { useEffect, useRef } from "react";
+import { Confetti } from "../components/Confetti";
+import { ordinal } from "../components/league";
+import { Pip, type PipMood } from "../components/Pip";
 import { FreezeIcon, Sunflower, WeekStrip } from "../components/progress";
 import { Button } from "../components/ui";
-import { MISTAKES_ID, REVIEW_ID } from "../engine/practice";
+import { TIERS } from "../engine/league";
+import { CHECKPOINT_PASS, MISTAKES_ID, REVIEW_ID } from "../engine/practice";
+import { play } from "../sound";
 import type { LessonScore } from "../engine/xp";
 import { useApp } from "../stores/app";
 import { useProgress, type LessonOutcome } from "../stores/profile";
@@ -19,7 +23,13 @@ const pop = (delay: number) => ({
   transition: { delay, type: "spring" as const, stiffness: 200, damping: 16 },
 });
 
-function heading(lessonId: string, score: LessonScore): [string, string] {
+function heading(lessonId: string, score: LessonScore, outcome: LessonOutcome | null): [string, string] {
+  if (outcome?.checkpoint) {
+    const pct = Math.round(outcome.checkpoint.accuracy * 100);
+    return outcome.checkpoint.passed
+      ? ["Checkpoint passed! 🏆", `${pct}% first time. Every lesson in this unit is ticked off.`]
+      : ["Not quite this time", `You scored ${pct}% and need ${Math.round(CHECKPOINT_PASS * 100)}%. The lessons will get you there, then try again.`];
+  }
   if (lessonId === MISTAKES_ID) {
     return score.perfect
       ? ["Mistakes mended!", "Every one right first time. Those are yours now."]
@@ -32,10 +42,26 @@ function heading(lessonId: string, score: LessonScore): [string, string] {
 }
 
 export function SummaryScreen({ lessonId, score, outcome }: { lessonId: string; score: LessonScore; outcome: LessonOutcome | null }) {
-  const [title, subtitle] = heading(lessonId, score);
+  const [title, subtitle] = heading(lessonId, score, outcome);
+  const unlocked = outcome?.achievements ?? [];
+  const celebrate =
+    score.perfect || !!outcome?.goalJustMet || unlocked.length > 0 || !!outcome?.checkpoint?.passed;
+  const mood: PipMood = outcome?.checkpoint && !outcome.checkpoint.passed ? "idle" : score.perfect ? "cheer" : "happy";
+
+  useEffect(() => {
+    play("complete");
+    if (!unlocked.length) return;
+    const t = setTimeout(() => play("unlock"), 900);
+    return () => clearTimeout(t);
+    // Once, when the summary opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const go = useApp((s) => s.go);
   const { week } = useProgress();
   const done = () => go({ name: "path" });
+  const continueRef = useRef<HTMLButtonElement>(null);
+  // Focus Continue for Enter/Space, without scrolling Pip and the heading out of view.
+  useEffect(() => continueRef.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Enter" && done();
@@ -51,8 +77,9 @@ export function SummaryScreen({ lessonId, score, outcome }: { lessonId: string; 
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center gap-7 px-8 py-10 text-center">
-        <Pip mood="cheer" size={120} />
+      <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center gap-5 px-8 py-8 text-center">
+        {celebrate && <Confetti />}
+        <Pip mood={mood} size={unlocked.length ? 90 : 120} />
         <div>
           <h1 className="font-display text-5xl font-bold text-leaf">{title}</h1>
           <p className="mt-2 text-lg text-ink-soft">{subtitle}</p>
@@ -68,6 +95,12 @@ export function SummaryScreen({ lessonId, score, outcome }: { lessonId: string; 
             </motion.div>
           ))}
         </div>
+
+        {outcome && outcome.league.after < outcome.league.before && (
+          <motion.p {...pop(0.45)} data-testid="summary-league" className="font-display font-semibold text-ink-soft">
+            {TIERS[outcome.league.tier].icon} You climbed to {ordinal(outcome.league.after)} in {TIERS[outcome.league.tier].name}
+          </motion.p>
+        )}
 
         {!!outcome?.mistakesFixed && (
           <motion.p
@@ -127,6 +160,31 @@ export function SummaryScreen({ lessonId, score, outcome }: { lessonId: string; 
           </div>
         )}
 
+        {unlocked.length > 0 && (
+          <motion.div {...pop(0.85)} className="w-full max-w-2xl">
+            <p className="font-display text-sm font-semibold uppercase tracking-wider text-sun-dark">
+              Achievement{unlocked.length > 1 ? "s" : ""} unlocked
+            </p>
+            <ul className="mt-2 flex flex-wrap justify-center gap-3">
+              {unlocked.map((a) => (
+                <li
+                  key={a.id}
+                  data-testid="achievement-unlocked"
+                  className="flex items-center gap-3 rounded-2xl border-2 border-sun-dark bg-sun-light px-4 py-2 text-left"
+                >
+                  <span className="text-3xl" aria-hidden>
+                    {a.icon}
+                  </span>
+                  <span>
+                    <span className="block font-display font-semibold">{a.title}</span>
+                    <span className="text-sm text-ink-soft">{a.description}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+
         <ul className="w-80 space-y-1 text-left text-ink-soft">
           {score.breakdown.map((b) => (
             <li key={b.label} className="flex justify-between">
@@ -136,7 +194,7 @@ export function SummaryScreen({ lessonId, score, outcome }: { lessonId: string; 
           ))}
         </ul>
 
-        <Button onClick={done} autoFocus className="w-80">
+        <Button onClick={done} ref={continueRef} className="w-80">
           Continue
         </Button>
       </div>

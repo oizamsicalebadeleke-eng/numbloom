@@ -21,6 +21,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/003_practice.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 4,
+            description: "leagues and achievements",
+            sql: include_str!("../migrations/004_leagues_achievements.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

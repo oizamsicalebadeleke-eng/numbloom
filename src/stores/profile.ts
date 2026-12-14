@@ -2,7 +2,11 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { repo, type Profile } from "../data";
-import { HISTORY_LIMIT, type CompletionInput } from "../data/repo";
+import { HISTORY_LIMIT, type CompletionInput, type CompletionSummary } from "../data/repo";
+import { computeStats, doneLessons, leagueBoard } from "../derived";
+import { ACHIEVEMENTS, newlyEarned, type Achievement } from "../engine/achievements";
+import { settleWeeks, type LeagueWeek } from "../engine/league";
+import { checkpointPassed, checkpointUnit } from "../engine/practice";
 import { skillLean } from "../engine/adaptive";
 import { outstandingMistakes, type HistoryAttempt } from "../engine/history";
 import { isDue, replayCards, reviewSkills, type SkillCard } from "../engine/srs";
@@ -29,11 +33,24 @@ export interface LessonOutcome {
   freezesEarned: number;
   /** Earlier mistakes this lesson got right first time. */
   mistakesFixed: number;
+  /** Achievements this lesson unlocked. */
+  achievements: Achievement[];
+  /** This week's league rank before and after the lesson. */
+  league: { before: number; after: number; tier: number };
+  /** Set when the lesson was a unit checkpoint. */
+  checkpoint: { unitId: string; passed: boolean; accuracy: number } | null;
 }
 
 interface ProfileStore {
   profile: Profile | null;
+  /** Path lessons done: finished, or skipped by testing out of their unit. Also practice lesson ids. */
   completed: Set<string>;
+  completions: CompletionSummary[];
+  leagueWeeks: LeagueWeek[];
+  /** Achievement id → unlocked at. */
+  achievements: Record<string, string>;
+  /** The most recently settled league week, until the learner dismisses the notice. */
+  leagueNotice: LeagueWeek | null;
   xpByDay: Record<string, number>;
   frozenDays: string[];
   /** Recent answers, oldest first: drives mistakes review and adaptive difficulty. */
@@ -48,6 +65,7 @@ interface ProfileStore {
   recordLesson: (input: Omit<CompletionInput, "day">) => Promise<LessonOutcome | null>;
   setDailyGoal: (xp: number) => Promise<void>;
   dismissFreezeNotice: () => void;
+  dismissLeagueNotice: () => void;
 }
 
 const history = (s: Pick<ProfileStore, "xpByDay" | "frozenDays" | "today">): StreakHistory => ({
@@ -59,6 +77,10 @@ const history = (s: Pick<ProfileStore, "xpByDay" | "frozenDays" | "today">): Str
 export const useProfile = create<ProfileStore>((set, get) => ({
   profile: null,
   completed: new Set(),
+  completions: [],
+  leagueWeeks: [],
+  achievements: {},
+  leagueNotice: null,
   xpByDay: {},
   frozenDays: [],
   history: [],
@@ -71,7 +93,7 @@ export const useProfile = create<ProfileStore>((set, get) => ({
     try {
       const today = dayKey(new Date());
       let profile = await repo.loadProfile();
-      const [completedIds, xpByDay] = await Promise.all([repo.completedLessonIds(profile.id), repo.xpByDay(profile.id)]);
+      const [completions, xpByDay] = await Promise.all([repo.completions(profile.id), repo.xpByDay(profile.id)]);
       let frozenDays = await repo.frozenDays(profile.id);
 
       // Missed a day or two? Spend freezes now, if they can save the streak.
@@ -92,9 +114,31 @@ export const useProfile = create<ProfileStore>((set, get) => ({
         cards = { ...cards, ...missing };
       }
 
+      // League weeks that finished since last time: settle them (in order) and remember the latest.
+      let leagueWeeks = await repo.leagueWeeks(profile.id);
+      const settled = settleWeeks(profile.id, "You", xpByDay, leagueWeeks, today);
+      if (settled.length) {
+        await repo.saveLeagueWeeks(profile.id, settled);
+        leagueWeeks = [...leagueWeeks, ...settled];
+      }
+
+      // Achievements: anything the record now earns gets unlocked (once; the repo keeps the first date).
+      let achievements = await repo.achievements(profile.id);
+      const stats = computeStats({ completions, xpByDay, frozenDays, history, leagueWeeks, totalXp: profile.totalXp });
+      const earned = newlyEarned(stats, achievements);
+      if (earned.length) {
+        const at = new Date().toISOString();
+        await repo.unlockAchievements(profile.id, earned.map((a) => a.id), at);
+        achievements = { ...achievements, ...Object.fromEntries(earned.map((a) => [a.id, at])) };
+      }
+
       set((s) => ({
         profile,
-        completed: new Set(completedIds),
+        completed: doneLessons(completions),
+        completions,
+        leagueWeeks,
+        achievements,
+        leagueNotice: settled.at(-1) ?? s.leagueNotice,
         xpByDay,
         frozenDays,
         history,
@@ -116,6 +160,10 @@ export const useProfile = create<ProfileStore>((set, get) => ({
       const streakBefore = streakState(history(before));
       const xpBefore = before.xpByDay[before.today] ?? 0;
       const mistakesBefore = outstandingMistakes(before.history).map((m) => m.key);
+      const achievementsBefore = before.achievements;
+      const board = (st: ProfileStore) =>
+        leagueBoard({ profileId: profile.id, name: "You", xpByDay: st.xpByDay, leagueWeeks: st.leagueWeeks, today: st.today, now: new Date() });
+      const rankBefore = board(before).you.rank;
 
       const at = new Date();
       await repo.saveCompletion(profile.id, { ...input, day: dayKey(at) });
@@ -132,6 +180,7 @@ export const useProfile = create<ProfileStore>((set, get) => ({
       }
 
       const open = new Set(outstandingMistakes(after.history).map((m) => m.key));
+      const unitId = checkpointUnit(input.lessonId);
       const xpToday = after.xpByDay[after.today] ?? 0;
       const goal = after.profile!.dailyGoalXp;
       return {
@@ -142,6 +191,9 @@ export const useProfile = create<ProfileStore>((set, get) => ({
         goalJustMet: xpBefore < goal && xpToday >= goal,
         freezesEarned: earned,
         mistakesFixed: mistakesBefore.filter((k) => !open.has(k)).length,
+        achievements: ACHIEVEMENTS.filter((a) => after.achievements[a.id] && !achievementsBefore[a.id]),
+        league: { before: rankBefore, after: board(get()).you.rank, tier: board(get()).tier },
+        checkpoint: unitId ? { unitId, passed: checkpointPassed(input.score.accuracy), accuracy: input.score.accuracy } : null,
       };
     } catch (e) {
       set({ error: `Couldn't save that lesson: ${String(e)}` });
@@ -157,6 +209,7 @@ export const useProfile = create<ProfileStore>((set, get) => ({
   },
 
   dismissFreezeNotice: () => set({ freezesJustUsed: 0 }),
+  dismissLeagueNotice: () => set({ leagueNotice: null }),
 }));
 
 /**
@@ -192,4 +245,32 @@ export function usePractice() {
       leanFor: (skillId: string) => skillLean(history, skillId),
     };
   }, [history, cards, today]);
+}
+
+/** This week's league board. Pass a ticking `now` to keep the rivals' XP moving. */
+export function useLeague(now: Date) {
+  const { profile, xpByDay, leagueWeeks, today } = useProfile(
+    useShallow((s) => ({ profile: s.profile, xpByDay: s.xpByDay, leagueWeeks: s.leagueWeeks, today: s.today })),
+  );
+  return useMemo(
+    () => leagueBoard({ profileId: profile?.id ?? "none", name: "You", xpByDay, leagueWeeks, today, now }),
+    [profile?.id, xpByDay, leagueWeeks, today, now],
+  );
+}
+
+/** Stats for achievements, plus what's unlocked. */
+export function useAchievements() {
+  const { profile, completions, xpByDay, frozenDays, history, leagueWeeks, achievements } = useProfile(
+    useShallow((s) => ({
+      profile: s.profile, completions: s.completions, xpByDay: s.xpByDay, frozenDays: s.frozenDays,
+      history: s.history, leagueWeeks: s.leagueWeeks, achievements: s.achievements,
+    })),
+  );
+  return useMemo(
+    () => ({
+      stats: computeStats({ completions, xpByDay, frozenDays, history, leagueWeeks, totalXp: profile?.totalXp ?? 0 }),
+      unlocked: achievements,
+    }),
+    [profile, completions, xpByDay, frozenDays, history, leagueWeeks, achievements],
+  );
 }

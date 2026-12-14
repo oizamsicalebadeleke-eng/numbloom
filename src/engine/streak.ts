@@ -103,3 +103,19 @@ export function weekStrip({ activeDays, frozenDays, today }: StreakHistory): { d
 export function goalProgress(xpToday: number, goal: number) {
   return { xp: xpToday, goal, met: xpToday >= goal, fraction: Math.min(1, xpToday / goal) };
 }
+
+/** The longest run of consecutive practised-or-frozen days ever, counting only practised ones. */
+export function longestStreak(activeDays: string[], frozenDays: string[]): number {
+  const active = new Set(activeDays);
+  const days = [...new Set([...activeDays, ...frozenDays])].sort();
+  let best = 0;
+  let run = 0;
+  let prev: string | null = null;
+  for (const day of days) {
+    if (prev === null || daysBetween(prev, day) !== 1) run = 0;
+    if (active.has(day)) run++;
+    best = Math.max(best, run);
+    prev = day;
+  }
+  return best;
+}

@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { AchievementsScreen } from "./screens/AchievementsScreen";
+import { LeagueScreen } from "./screens/LeagueScreen";
 import { LessonScreen } from "./screens/LessonScreen";
 import { PathScreen } from "./screens/PathScreen";
 import { SummaryScreen } from "./screens/SummaryScreen";
@@ -28,6 +30,10 @@ export function App() {
         <PathScreen />
       ) : screen.name === "lesson" ? (
         <LessonScreen key={screen.lessonId} lessonId={screen.lessonId} />
+      ) : screen.name === "league" ? (
+        <LeagueScreen />
+      ) : screen.name === "achievements" ? (
+        <AchievementsScreen />
       ) : (
         <SummaryScreen lessonId={screen.lessonId} score={screen.score} outcome={screen.outcome} />
       )}

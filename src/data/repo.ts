@@ -1,4 +1,5 @@
 import type { HistoryAttempt } from "../engine/history";
+import type { LeagueWeek } from "../engine/league";
 import type { Attempt } from "../engine/lessonRunner";
 import type { SkillCard } from "../engine/srs";
 import type { LessonScore } from "../engine/xp";
@@ -11,6 +12,16 @@ export interface Profile {
   createdAt: string;
   dailyGoalXp: number;
   freezesOwned: number;
+}
+
+/** A finished lesson without its answers. */
+export interface CompletionSummary {
+  lessonId: string;
+  day: string;
+  xp: number;
+  accuracy: number;
+  perfect: boolean;
+  completedAt: string;
 }
 
 export interface CompletionInput {
@@ -42,6 +53,15 @@ export interface Repo {
   skillCards(profileId: string): Promise<Record<string, SkillCard>>;
   /** Insert or replace cards by skill. */
   saveSkillCards(profileId: string, cards: Record<string, SkillCard>): Promise<void>;
+  /** Every lesson finished, oldest first. */
+  completions(profileId: string): Promise<CompletionSummary[]>;
+  leagueWeeks(profileId: string): Promise<LeagueWeek[]>;
+  /** Record finished league weeks. A week already recorded is left as it is. */
+  saveLeagueWeeks(profileId: string, weeks: LeagueWeek[]): Promise<void>;
+  /** Achievement id → when it was unlocked. */
+  achievements(profileId: string): Promise<Record<string, string>>;
+  /** Unlock achievements. One already unlocked keeps its original date. */
+  unlockAchievements(profileId: string, ids: string[], at: string): Promise<void>;
 }
 
 /** How much history the app keeps in memory: plenty for mistakes and adaptive difficulty. */

@@ -33,3 +33,13 @@ export function shuffle<T>(rng: Rng, items: readonly T[]): T[] {
 export function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
+
+/** Stable 32-bit seed from a string (FNV-1a), for things that must look random but never change. */
+export function hashSeed(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
