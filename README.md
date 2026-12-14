@@ -23,7 +23,7 @@ npm run dev            # browser only at http://localhost:1420 (progress in loca
 | `npm run e2e` | Playwright plays real lessons in the browser build |
 | `npm run tauri build` | Builds the installer for your OS |
 
-Keyboard: **1–4** pick a choice · type numbers directly · **Enter** checks and continues · **Esc** leaves the lesson.
+Keyboard: **Enter** checks and continues · **Esc** leaves the lesson · each question type has its own keys (shown at the bottom of the screen).
 
 ## Layout
 
@@ -52,5 +52,20 @@ Each unit is one YAML file in `content/units/`. A template looks like this:
   answer: "a + b"
   explain: "Start with {max(a, b)} and count on {min(a, b)}: {a + b}."
 ```
+
+Question types (`type:`) and their extra fields:
+
+| type | What the learner does | Extra fields |
+|---|---|---|
+| `multiple_choice` | Picks one of 4 (keys 1–4) | `answer`, `distractors`, `answerFormat` |
+| `numeric` | Types a number (0.5 = 1/2 = .5, mixed numbers OK) | `answer`, `answerFormat` |
+| `fill_blank` | Types into the box where `__` is in the prompt | `answer` |
+| `drag_order` | Drags cards into order (or ▲▼, or Space + arrows) | `items`, `order: asc/desc/given`, `itemFormat` |
+| `number_line` | Places a marker (click, drag, or ← →) | `min`, `max`, `step`, `answer`, `labelFormat` |
+| `fraction_shade` | Shades parts of a bar or pie (keys 1–9) | `shape: bar/pie`, `parts`, `answer` |
+| `match_pairs` | Joins left cards to right cards (1–4, then A–D) | `left`, `right`, `pairCount`, `rightFormat` |
+| `true_false` | True or false (T / F) | `answer` (an expression) |
+
+Placeholders can show fractions: `{n/d|frac}` prints `3/4`. A lesson with `timeLimitSec` is a speed round; learners can switch timers off.
 
 Run `npm test` after editing. It generates 300 questions from every template and fails on broken content.

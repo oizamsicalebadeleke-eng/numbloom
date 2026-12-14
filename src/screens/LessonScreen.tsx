@@ -1,19 +1,22 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useIsPresent } from "framer-motion";
+import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pip, type PipMood } from "../components/Pip";
 import { Button, InfiniteHeart, Kbd, ProgressBar } from "../components/ui";
-import { canSubmit } from "../engine/grader";
+import { canSubmit, displayAnswer } from "../engine/grader";
 import { MAX_TRIES, currentQuestion, progress } from "../engine/lessonRunner";
 import { scoreLesson } from "../engine/xp";
-import { QuestionView } from "../questions/QuestionView";
+import { KEY_HINTS, QuestionView, bubbleText } from "../questions/QuestionView";
 import { useApp } from "../stores/app";
 import { useProfile } from "../stores/profile";
 import { useSession } from "../stores/session";
+import { useSettings } from "../stores/settings";
 
 const PRAISE = ["Nice work!", "Spot on!", "You've got it!", "Blooming brilliant!", "Exactly right!", "Smooth!"];
 
 export function LessonScreen({ lessonId }: { lessonId: string }) {
-  const { lesson, answer, start, setAnswer, check, next, end, startedAt } = useSession();
+  const { lesson, answer, start, setAnswer, check, next, end, startedAt, timeLimitSec } = useSession();
+  const timersOn = useSettings((s) => s.timersOn);
   const recordLesson = useProfile((s) => s.recordLesson);
   const go = useApp((s) => s.go);
   const [confirmQuit, setConfirmQuit] = useState(false);
@@ -29,7 +32,10 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
   const phase = lesson?.phase;
   const last = lesson?.last ?? null;
   const ready = !!question && phase === "answering" && canSubmit(question, answer);
-  const praise = useMemo(() => PRAISE[Math.floor(Math.random() * PRAISE.length)], [lesson?.attempts.length]);
+  const attemptCount = lesson?.attempts.length ?? 0;
+  const praise = useMemo(() => PRAISE[attemptCount % PRAISE.length], [attemptCount]);
+  const limit = timersOn ? timeLimitSec : null;
+  const { remaining, timedOut } = useQuestionTimer(limit, phase === "answering", `${question?.id}:${attemptCount}`, check);
 
   // Lesson finished: score it, save it, show the summary. Guarded so it saves exactly once.
   useEffect(() => {
@@ -42,9 +48,10 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
     });
   }, [phase, lesson, lessonId, startedAt, recordLesson, end, go]);
 
-  // Keyboard: Enter = check/continue, 1–4 = pick a choice, Esc = quit.
+  // Enter = check/continue, Esc = quit. Question components handle their own keys.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return; // e.g. dnd-kit used the key to drop a card
       if (confirmQuit) {
         if (e.key === "Escape") setConfirmQuit(false);
         return;
@@ -55,14 +62,11 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         else if (ready) check();
       } else if (e.key === "Escape") {
         setConfirmQuit(true);
-      } else if (question?.kind === "multiple_choice" && phase === "answering") {
-        const i = Number(e.key) - 1;
-        if (i >= 0 && i < question.choices.length) setAnswer(question.choices[i]);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, ready, question, confirmQuit, check, next, setAnswer]);
+  }, [phase, ready, confirmQuit, check, next]);
 
   if (!lesson || !question) {
     return <div className="h-full flex items-center justify-center"><Pip mood="cheer" /></div>;
@@ -73,32 +77,29 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="mx-auto flex w-full max-w-4xl items-center gap-5 px-8 pt-8">
-        <button
-          type="button"
-          onClick={() => setConfirmQuit(true)}
-          aria-label="Leave lesson"
-          className="text-mist-dark hover:text-ink-soft cursor-pointer"
-        >
-          <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden>
-            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-          </svg>
-        </button>
-        <ProgressBar value={progress(lesson)} />
-        <InfiniteHeart />
+      <div className="mx-auto w-full max-w-4xl px-8 pt-8">
+        <div className="flex items-center gap-5">
+          <button
+            type="button"
+            onClick={() => setConfirmQuit(true)}
+            aria-label="Leave lesson"
+            className="text-mist-dark hover:text-ink-soft cursor-pointer"
+          >
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden>
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          </button>
+          <ProgressBar value={progress(lesson)} />
+          <InfiniteHeart />
+        </div>
+        {limit && <TimerBar remaining={phase === "answering" ? remaining : null} seconds={limit} />}
       </div>
 
       <main className="flex-1 overflow-y-auto">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={`${question.id}-${tries > 0 && phase === "answering" ? "retry" : ""}`}
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -40 }}
-            transition={{ duration: 0.22 }}
-            className="mx-auto flex max-w-4xl flex-col items-center gap-8 px-8 py-10"
-          >
-            <div className="flex w-full max-w-xl items-end gap-4">
+        {/* popLayout, not "wait": the next question mounts (and takes keys) immediately while the old one slides out. */}
+        <AnimatePresence mode="popLayout" initial={false}>
+          <QuestionSlide key={`${question.id}-${tries > 0 && phase === "answering" ? "retry" : ""}`}>
+            <div className="flex w-full max-w-2xl items-end gap-4">
               <Pip size={88} mood={mood} />
               <div className="relative mb-6 flex-1 rounded-2xl border-2 border-mist bg-paper px-5 py-4">
                 <span className="absolute -left-2.5 bottom-4 h-4 w-4 rotate-45 border-b-2 border-l-2 border-mist bg-paper" />
@@ -108,7 +109,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
                   </span>
                 )}
                 <h1 className="font-display text-3xl font-semibold leading-snug" data-testid="prompt">
-                  {question.prompt}
+                  {bubbleText(question)}
                 </h1>
               </div>
             </div>
@@ -118,7 +119,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
               onChange={setAnswer}
               result={phase === "feedback" && last ? { correct: last.correct } : null}
             />
-          </motion.div>
+          </QuestionSlide>
         </AnimatePresence>
       </main>
 
@@ -129,13 +130,13 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
       >
         <div className="mx-auto flex min-h-32 max-w-4xl items-center justify-between gap-6 px-8 py-6">
           {phase === "feedback" && last ? (
-            <motion.div initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="flex-1" role="status">
+            <motion.div initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="flex-1" role="status" data-testid="feedback">
               {last.correct ? (
                 <p className="font-display text-3xl font-bold text-leaf">{praise}</p>
               ) : (
                 <>
                   <p className="font-display text-2xl font-bold text-coral-dark">
-                    Not quite. The answer is {question.answer}.
+                    {timedOut ? "Time's up!" : "Not quite."} Correct answer: {displayAnswer(question)}
                   </p>
                   <p className="mt-1 text-ink">{question.explain}</p>
                   <p className="mt-1 text-sm text-ink-soft">
@@ -146,8 +147,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
             </motion.div>
           ) : (
             <p className="hidden md:flex items-center gap-2 text-sm text-ink-soft">
-              {question.kind === "multiple_choice" ? <><Kbd>1</Kbd>–<Kbd>4</Kbd> to choose,</> : "Type your answer,"}
-              <Kbd>Enter</Kbd> to check
+              {KEY_HINTS[question.kind]}, <Kbd>Enter</Kbd> to check
             </p>
           )}
           {phase === "feedback" ? (
@@ -198,5 +198,84 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/**
+ * Speed-round countdown. Restarts for every question shown; when it hits zero it checks
+ * whatever is answered so far (an empty answer counts as wrong, and the question comes back).
+ */
+function useQuestionTimer(limitSec: number | null, running: boolean, questionKey: string, onExpire: () => void) {
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [timedOut, setTimedOut] = useState(false);
+  const expire = useRef(onExpire);
+  expire.current = onExpire;
+
+  useEffect(() => {
+    if (!limitSec || !running) return;
+    setTimedOut(false);
+    setRemaining(1);
+    const deadline = performance.now() + limitSec * 1000;
+    const id = setInterval(() => {
+      const left = (deadline - performance.now()) / (limitSec * 1000);
+      if (left > 0) return setRemaining(left);
+      clearInterval(id);
+      setRemaining(0);
+      setTimedOut(true);
+      expire.current();
+    }, 100);
+    return () => clearInterval(id);
+  }, [limitSec, running, questionKey]);
+
+  return { remaining, timedOut };
+}
+
+function TimerBar({ remaining, seconds }: { remaining: number | null; seconds: number }) {
+  const fraction = remaining ?? 0;
+  return (
+    <div className="mt-3 flex items-center gap-3 pl-12 pr-16" data-testid="timer">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden className="text-ink-soft">
+        <circle cx="12" cy="13" r="8" stroke="currentColor" strokeWidth="2.5" fill="none" />
+        <path d="M12 13V9M10 3h4" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
+      <div
+        className="h-2 flex-1 overflow-hidden rounded-full bg-mist"
+        role="timer"
+        aria-label={`${Math.ceil(fraction * seconds)} seconds left`}
+      >
+        <div
+          className={`h-full rounded-full transition-[width] duration-100 ease-linear ${fraction < 0.3 ? "bg-coral" : "bg-sun"}`}
+          style={{ width: `${fraction * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One question sliding in. While the previous one slides out it is made inert, so it can't take
+ * focus or clicks and screen readers skip it. Only the live question carries data-question="live".
+ */
+function QuestionSlide({ children }: { children: ReactNode }) {
+  const isPresent = useIsPresent();
+  const ref = useRef<HTMLDivElement>(null);
+  // A leaving question must give up focus, or the next question's shortcuts would type into it.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (!isPresent && active instanceof HTMLElement && ref.current?.contains(active)) active.blur();
+  }, [isPresent]);
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, x: 40 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -40 }}
+      transition={{ duration: 0.22 }}
+      inert={!isPresent}
+      data-question={isPresent ? "live" : "leaving"}
+      className="mx-auto flex max-w-4xl flex-col items-center gap-8 px-8 py-8"
+    >
+      {children}
+    </motion.div>
   );
 }

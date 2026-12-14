@@ -1,3 +1,5 @@
+import Fraction from "fraction.js";
+
 /**
  * Tiny safe expression evaluator for content templates.
  * Supports numbers, variables, + - * / %, comparisons, && || !, parentheses,
@@ -12,6 +14,12 @@ const FUNCS: Record<string, (...args: number[]) => number> = {
   floor: Math.floor,
   ceil: Math.ceil,
   round: Math.round,
+  gcd: (a, b) => {
+    let x = Math.abs(a), y = Math.abs(b);
+    while (y) [x, y] = [y, x % y];
+    return x;
+  },
+  lcm: (a, b) => (a && b ? Math.abs(a * b) / FUNCS.gcd(a, b) : 0),
 };
 
 type Token =
@@ -131,7 +139,18 @@ export function formatNumber(n: number): string {
   return String(Number(n.toFixed(4)));
 }
 
-/** Replace every {expr} in a text template with its evaluated, formatted value. */
+/** 0.75 → "3/4", 2 → "2", 7/3 → "7/3". Tolerant of float noise like 0.1 + 0.2. */
+export function formatFraction(n: number): string {
+  return new Fraction(n).simplify(1e-9).toFraction();
+}
+
+export function formatValue(n: number, format: "number" | "frac" = "number"): string {
+  return format === "frac" ? formatFraction(n) : formatNumber(n);
+}
+
+/** Replace every {expr} (or {expr|frac}) in a text template with its evaluated, formatted value. */
 export function interpolate(text: string, vars: Vars): string {
-  return text.replace(/\{([^{}]+)\}/g, (_, expr: string) => formatNumber(evaluate(expr, vars)));
+  return text.replace(/\{([^{}]+?)(?:\|(frac|number))?\}/g, (_, expr: string, format?: "frac" | "number") =>
+    formatValue(evaluate(expr, vars), format),
+  );
 }

@@ -1,0 +1,182 @@
+id: unit-2
+title: "Unit 2 · Fractions"
+description: "See, place, compare and simplify fractions, and turn them into decimals."
+
+skills:
+  - id: frac-intro
+    title: "Parts of a whole"
+    icon: "🍕"
+    lessons:
+      - { id: frac-intro-1, title: "Shade it", templates: [shade-bar, shade-pie], questionCount: 8 }
+      - { id: frac-intro-2, title: "Name it", templates: [name-frac, shade-equiv], questionCount: 8 }
+  - id: frac-line
+    title: "Fractions on a line"
+    icon: "📏"
+    lessons:
+      - { id: frac-line-1, title: "Between 0 and 1", templates: [nl-frac], questionCount: 6 }
+      - { id: frac-line-2, title: "Past one", templates: [nl-frac, nl-frac-2], questionCount: 6 }
+  - id: frac-compare
+    title: "Compare fractions"
+    icon: "⚖️"
+    lessons:
+      - { id: frac-compare-1, title: "Bigger or smaller", templates: [tf-frac-compare, order-frac], questionCount: 8 }
+      - { id: frac-compare-2, title: "Fraction speed round", templates: [tf-frac-compare, tf-frac-equal], questionCount: 10, timeLimitSec: 10 }
+  - id: frac-equiv
+    title: "Equivalent fractions"
+    icon: "🔁"
+    lessons:
+      - { id: frac-equiv-1, title: "Same amount", templates: [match-equiv, fill-equiv], questionCount: 6 }
+      - { id: frac-equiv-2, title: "Fractions as decimals", templates: [frac-to-dec, fill-equiv], questionCount: 8 }
+
+templates:
+  - id: shade-bar
+    type: fraction_shade
+    skill: frac-intro
+    difficulty: 1
+    shape: bar
+    params: { d: { oneOf: [2, 3, 4, 5, 6, 8] }, n: { int: [1, 7] } }
+    constraints: ["n < d", "gcd(n, d) == 1"]
+    prompt: "Shade {n/d|frac} of the bar."
+    parts: "d"
+    answer: "n / d"
+    explain: "The bar has {d} equal parts. {n/d|frac} means {n} of them."
+
+  - id: shade-pie
+    type: fraction_shade
+    skill: frac-intro
+    difficulty: 1
+    shape: pie
+    params: { d: { oneOf: [2, 3, 4, 6, 8] }, n: { int: [1, 7] } }
+    constraints: ["n < d", "gcd(n, d) == 1"]
+    prompt: "Shade {n/d|frac} of the pie."
+    parts: "d"
+    answer: "n / d"
+    explain: "The pie has {d} equal slices. {n/d|frac} means {n} of them."
+
+  - id: shade-equiv
+    type: fraction_shade
+    skill: frac-intro
+    difficulty: 3
+    shape: bar
+    params: { d: { oneOf: [2, 3, 4] }, n: { int: [1, 3] }, k: { oneOf: [2, 3] } }
+    constraints: ["n < d", "gcd(n, d) == 1"]
+    prompt: "Shade {n/d|frac} of the bar."
+    parts: "d * k"
+    answer: "n / d"
+    explain: "Each {1/d|frac} is {k} small parts, so shade {n * k} of the {d * k}."
+
+  - id: name-frac
+    type: multiple_choice
+    skill: frac-intro
+    difficulty: 2
+    params: { d: { oneOf: [3, 4, 5, 6, 8] }, n: { int: [1, 7] } }
+    constraints: ["n < d", "gcd(n, d) == 1"]
+    prompt: "A pizza is cut into {d} equal slices. You eat {n}. What fraction did you eat?"
+    answer: "n / d"
+    answerFormat: frac
+    distractors: ["d / n", "n / (d + 1)", "(d - n) / d"]
+    explain: "{n} slices out of {d} is {n/d|frac}: the top counts what you ate, the bottom counts all the slices."
+
+  - id: nl-frac
+    type: number_line
+    skill: frac-line
+    difficulty: 2
+    params: { d: { oneOf: [2, 3, 4, 5, 6, 8, 10] }, n: { int: [1, 9] } }
+    constraints: ["n < d", "gcd(n, d) == 1"]
+    prompt: "Put {n/d|frac} on the number line."
+    min: "0"
+    max: "1"
+    step: "1 / d"
+    answer: "n / d"
+    labelFormat: frac
+    explain: "Split 0 to 1 into {d} equal jumps of {1/d|frac}. {n/d|frac} means {n} × {1/d|frac}, so count that many jumps from 0."
+
+  - id: nl-frac-2
+    type: number_line
+    skill: frac-line
+    difficulty: 3
+    params: { d: { oneOf: [2, 3, 4] }, n: { int: [1, 7] } }
+    constraints: ["n < 2 * d", "n > d", "gcd(n, d) == 1"]
+    prompt: "Put {n/d|frac} on the number line."
+    min: "0"
+    max: "2"
+    step: "1 / d"
+    answer: "n / d"
+    labelFormat: frac
+    explain: "Each whole is {d} jumps of {1/d|frac}. {n/d|frac} is one whole and {(n - d)/d|frac} more."
+
+  - id: tf-frac-compare
+    type: true_false
+    skill: frac-compare
+    difficulty: 3
+    params:
+      b: { oneOf: [2, 3, 4, 5, 6, 8] }
+      d: { oneOf: [2, 3, 4, 5, 6, 8] }
+      a: { int: [1, 7] }
+      c: { int: [1, 7] }
+    constraints: ["a < b", "c < d", "gcd(a, b) == 1", "gcd(c, d) == 1", "a * d != c * b"]
+    prompt: "{a/b|frac} > {c/d|frac}"
+    answer: "a / b > c / d"
+    explain: "As decimals, {a/b|frac} ≈ {round(a / b * 100) / 100} and {c/d|frac} ≈ {round(c / d * 100) / 100}."
+
+  - id: tf-frac-equal
+    type: true_false
+    skill: frac-compare
+    difficulty: 3
+    params: { b: { oneOf: [2, 3, 4, 5] }, a: { int: [1, 4] }, k: { oneOf: [2, 3, 4] }, off: { oneOf: [0, 0, 1, -1] } }
+    derive: { top: "a * k + off" }
+    constraints: ["a < b", "gcd(a, b) == 1", "top > 0"]
+    prompt: "{a}/{b} = {top}/{b * k}"
+    answer: "off == 0"
+    explain: "Multiply the top and bottom of {a}/{b} by {k} to get {a * k}/{b * k}."
+
+  - id: order-frac
+    type: drag_order
+    skill: frac-compare
+    difficulty: 3
+    params:
+      b: { oneOf: [2, 3, 4, 5, 6, 8] }
+      d: { oneOf: [2, 3, 4, 5, 6, 8] }
+      f: { oneOf: [2, 3, 4, 5, 6, 8] }
+      a: { int: [1, 7] }
+      c: { int: [1, 7] }
+      e: { int: [1, 7] }
+    constraints: ["a < b", "c < d", "e < f"]
+    prompt: "Put these fractions in order, smallest first."
+    items: ["a / b", "c / d", "e / f"]
+    order: asc
+    itemFormat: frac
+    explain: "Picture each one on a number line from 0 to 1, or compare them as decimals."
+
+  - id: match-equiv
+    type: match_pairs
+    skill: frac-equiv
+    difficulty: 3
+    params: { b: { oneOf: [2, 3, 4, 5] }, a: { int: [1, 4] }, k: { oneOf: [2, 3, 4] } }
+    constraints: ["a < b", "gcd(a, b) == 1"]
+    prompt: "Match each fraction to its simplest form."
+    left: "{a * k}/{b * k}"
+    right: "a / b"
+    rightFormat: frac
+    explain: "Divide the top and bottom by the same number until you can't any more."
+
+  - id: fill-equiv
+    type: fill_blank
+    skill: frac-equiv
+    difficulty: 3
+    params: { b: { oneOf: [2, 3, 4, 5, 6] }, a: { int: [1, 5] }, k: { oneOf: [2, 3, 4, 5] } }
+    constraints: ["a < b", "gcd(a, b) == 1"]
+    prompt: "{a}/{b} = __/{b * k}"
+    answer: "a * k"
+    explain: "The bottom was multiplied by {k}, so multiply the top by {k} too: {a} × {k} = {a * k}."
+
+  - id: frac-to-dec
+    type: multiple_choice
+    skill: frac-equiv
+    difficulty: 3
+    params: { b: { oneOf: [2, 4, 5, 10] }, a: { int: [1, 9] } }
+    constraints: ["a < b", "gcd(a, b) == 1"]
+    prompt: "Which decimal equals {a/b|frac}?"
+    answer: "a / b"
+    distractors: ["a / 10", "b / 10", "a / b + 0.1", "a / 100"]
+    explain: "Divide the top by the bottom: {a} ÷ {b} = {a / b}."

@@ -27,6 +27,22 @@ skills:
     icon: "❓"
     lessons:
       - { id: missing-1, title: "Find the gap", templates: [missing-add, missing-sub], questionCount: 8 }
+  - id: line-20
+    title: "On the line"
+    icon: "📏"
+    lessons:
+      - { id: line-20-1, title: "Find the spot", templates: [nl-whole, nl-sum], questionCount: 8 }
+  - id: facts
+    title: "Fact match"
+    icon: "🃏"
+    lessons:
+      - { id: facts-1, title: "Match it", templates: [match-add, match-sub], questionCount: 6 }
+      - { id: facts-2, title: "Speed round", templates: [tf-add, tf-sub], questionCount: 10, timeLimitSec: 8 }
+  - id: order-20
+    title: "Order up"
+    icon: "🔢"
+    lessons:
+      - { id: order-20-1, title: "Line them up", templates: [order-asc, order-desc, order-steps], questionCount: 6 }
 
 templates:
   - id: add10-mc
@@ -115,7 +131,7 @@ templates:
     explain: "Make a ten: {a} + {need} = 10, plus the {rest} left over = {a + b}."
 
   - id: missing-add
-    type: numeric
+    type: fill_blank
     skill: missing
     difficulty: 3
     params: { a: { int: [1, 12] }, b: { int: [1, 8] } }
@@ -136,3 +152,103 @@ templates:
     answer: "b"
     distractors: ["a + d", "b + 1", "b - 1"]
     explain: "How far is it from {d} up to {a}? {a} − {d} = {b}."
+
+  - id: nl-whole
+    type: number_line
+    skill: line-20
+    difficulty: 1
+    params: { t: { int: [1, 19] } }
+    prompt: "Put {t} on the number line."
+    min: "0"
+    max: "20"
+    step: "1"
+    answer: "t"
+    explain: "{t} is {t} jumps along from 0."
+
+  - id: nl-sum
+    type: number_line
+    skill: line-20
+    difficulty: 2
+    params: { a: { int: [2, 12] }, b: { int: [2, 8] } }
+    constraints: ["a + b <= 20"]
+    prompt: "Where does {a} + {b} land?"
+    min: "0"
+    max: "20"
+    step: "1"
+    answer: "a + b"
+    explain: "Start at {a} and jump {b} more: you land on {a + b}."
+
+  - id: match-add
+    type: match_pairs
+    skill: facts
+    difficulty: 2
+    params: { a: { int: [1, 9] }, b: { int: [1, 9] } }
+    constraints: ["a + b <= 18"]
+    prompt: "Match each sum to its answer."
+    left: "{a} + {b}"
+    right: "a + b"
+    explain: "Work out each sum, then find its partner."
+
+  - id: match-sub
+    type: match_pairs
+    skill: facts
+    difficulty: 2
+    params: { a: { int: [5, 18] }, b: { int: [1, 9] } }
+    constraints: ["b < a"]
+    prompt: "Match each subtraction to its answer."
+    left: "{a} − {b}"
+    right: "a - b"
+    explain: "Work out each one, then find its partner."
+
+  - id: tf-add
+    type: true_false
+    skill: facts
+    difficulty: 2
+    params: { a: { int: [2, 9] }, b: { int: [2, 9] }, off: { oneOf: [0, 0, 0, 0, 1, -1, 2, -2] } }
+    derive: { shown: "a + b + off" }
+    prompt: "{a} + {b} = {shown}"
+    answer: "off == 0"
+    explain: "{a} + {b} is exactly {a + b}."
+
+  - id: tf-sub
+    type: true_false
+    skill: facts
+    difficulty: 2
+    params: { a: { int: [6, 18] }, b: { int: [2, 9] }, off: { oneOf: [0, 0, 0, 0, 1, -1, 2, -2] } }
+    derive: { shown: "a - b + off" }
+    constraints: ["b < a", "shown >= 0"]
+    prompt: "{a} − {b} = {shown}"
+    answer: "off == 0"
+    explain: "{a} − {b} is exactly {a - b}."
+
+  - id: order-asc
+    type: drag_order
+    skill: order-20
+    difficulty: 1
+    params: { a: { int: [0, 20] }, b: { int: [0, 20] }, c: { int: [0, 20] }, d: { int: [0, 20] } }
+    prompt: "Put these in order, smallest first."
+    items: ["a", "b", "c", "d"]
+    order: asc
+    explain: "Find the smallest, put it first, then repeat with what's left."
+
+  - id: order-desc
+    type: drag_order
+    skill: order-20
+    difficulty: 2
+    params: { a: { int: [10, 99] }, b: { int: [10, 99] }, c: { int: [10, 99] }, d: { int: [10, 99] } }
+    prompt: "Put these in order, biggest first."
+    items: ["a", "b", "c", "d"]
+    order: desc
+    explain: "Compare the tens first. If they match, compare the ones."
+
+  - id: order-steps
+    type: drag_order
+    skill: order-20
+    difficulty: 3
+    params: { a: { int: [6, 9] }, b: { int: [3, 9] } }
+    derive: { need: "10 - a", rest: "b - (10 - a)" }
+    constraints: ["rest > 0"]
+    prompt: "Put the make-a-ten steps for {a} + {b} in order."
+    items: ["{a} + {b}", "{a} + {need} + {rest}", "10 + {rest}", "{a + b}"]
+    order: given
+    explain: "Split {b} into {need} and {rest}, make 10 with {a} + {need}, then add the {rest} left over."

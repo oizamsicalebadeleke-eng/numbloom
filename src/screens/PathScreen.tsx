@@ -5,6 +5,7 @@ import { Button, InfiniteHeart, XpBadge } from "../components/ui";
 import { pathLessons, units, type PathLesson } from "../content";
 import { useApp } from "../stores/app";
 import { useProfile } from "../stores/profile";
+import { useSettings } from "../stores/settings";
 
 type NodeStatus = "done" | "current" | "locked";
 
@@ -23,7 +24,10 @@ export function PathScreen() {
     completed.has(l.lesson.id) ? "done" : l.index === firstOpen ? "current" : "locked";
 
   const doneCount = pathLessons.filter((l) => completed.has(l.lesson.id)).length;
-  const unit = units[0];
+  const unit = unitDone ? units.at(-1)! : pathLessons[firstOpen].unit;
+  const unitLessons = pathLessons.filter((l) => l.unit.id === unit.id);
+  const unitDoneCount = unitLessons.filter((l) => completed.has(l.lesson.id)).length;
+  const { timersOn, setTimersOn } = useSettings();
 
   return (
     <div className="h-full flex flex-col">
@@ -41,80 +45,105 @@ export function PathScreen() {
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-5xl gap-10 px-8 py-8">
           <main className="flex-1 max-w-lg mx-auto">
-            <div className="rounded-3xl bg-leaf px-6 py-5 text-white shadow-[0_5px_0_var(--color-leaf-dark)]">
-              <p className="font-display text-sm uppercase tracking-widest text-leaf-light/80">{unit.title}</p>
-              <p className="font-display text-xl font-semibold mt-1">{unit.description}</p>
-            </div>
+            {units.map((unit) => {
+              const lessons = pathLessons.filter((l) => l.unit.id === unit.id);
+              const unitComplete = lessons.every((l) => completed.has(l.lesson.id));
+              return (
+                <section key={unit.id} className="mb-6" aria-label={unit.title}>
+                  <div className="rounded-3xl bg-leaf px-6 py-5 text-white shadow-[0_5px_0_var(--color-leaf-dark)]">
+                    <p className="font-display text-sm uppercase tracking-widest text-leaf-light/80">{unit.title}</p>
+                    <p className="font-display text-xl font-semibold mt-1">{unit.description}</p>
+                  </div>
 
-            <ol className="relative mt-10 flex flex-col items-center gap-5 pb-24">
-              {pathLessons.map((l) => {
-                const s = status(l);
-                const firstOfSkill = l.skill.lessons[0].id === l.lesson.id;
-                const lessonNo = l.skill.lessons.findIndex((x) => x.id === l.lesson.id) + 1;
-                return (
-                  <li
-                    key={l.lesson.id}
-                    // Each node is translated (own stacking context), so lift the open one above its neighbours.
-                    className={`relative flex flex-col items-center w-full ${openId === l.lesson.id ? "z-20" : ""}`}
-                  >
-                    {firstOfSkill && (
-                      <div className="mb-4 mt-2 flex items-center gap-3 text-ink-soft w-full">
-                        <span className="h-0.5 flex-1 bg-mist" />
-                        <span className="font-display font-semibold">
-                          {l.skill.icon} {l.skill.title}
-                        </span>
-                        <span className="h-0.5 flex-1 bg-mist" />
+                  <ol className="relative mt-10 flex flex-col items-center gap-5 pb-10">
+                    {lessons.map((l) => {
+                      const s = status(l);
+                      const firstOfSkill = l.skill.lessons[0].id === l.lesson.id;
+                      const lessonNo = l.skill.lessons.findIndex((x) => x.id === l.lesson.id) + 1;
+                      return (
+                        <li
+                          key={l.lesson.id}
+                          // Each node is translated (own stacking context), so lift the open one above its neighbours.
+                          className={`relative flex flex-col items-center w-full ${openId === l.lesson.id ? "z-20" : ""}`}
+                        >
+                          {firstOfSkill && (
+                            <div className="mb-4 mt-2 flex items-center gap-3 text-ink-soft w-full">
+                              <span className="h-0.5 flex-1 bg-mist" />
+                              <span className="font-display font-semibold">
+                                {l.skill.icon} {l.skill.title}
+                              </span>
+                              <span className="h-0.5 flex-1 bg-mist" />
+                            </div>
+                          )}
+                          <div className="relative" style={{ transform: `translateX(${wind(l.index)}px)` }}>
+                            <PathNode
+                              status={s}
+                              label={l.lesson.title}
+                              timed={!!l.lesson.timeLimitSec}
+                              onClick={() => setOpenId(openId === l.lesson.id ? null : l.lesson.id)}
+                            />
+                            <AnimatePresence>
+                              {openId === l.lesson.id && (
+                                <LessonCard
+                                  entry={l}
+                                  status={s}
+                                  lessonNo={lessonNo}
+                                  onStart={() => go({ name: "lesson", lessonId: l.lesson.id })}
+                                />
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        </li>
+                      );
+                    })}
+                    <li className="mt-4" style={{ transform: `translateX(${wind(lessons.at(-1)!.index + 1)}px)` }}>
+                      <div
+                        title="Unit checkpoint: coming in a later slice"
+                        className={`flex h-24 w-24 items-center justify-center rounded-3xl border-4 text-5xl
+                          ${unitComplete ? "border-sun-dark bg-sun" : "border-mist-dark bg-mist grayscale opacity-70"}`}
+                      >
+                        🏆
                       </div>
-                    )}
-                    <div className="relative" style={{ transform: `translateX(${wind(l.index)}px)` }}>
-                      <PathNode
-                        status={s}
-                        label={l.lesson.title}
-                        onClick={() => setOpenId(openId === l.lesson.id ? null : l.lesson.id)}
-                      />
-                      <AnimatePresence>
-                        {openId === l.lesson.id && (
-                          <LessonCard
-                            entry={l}
-                            status={s}
-                            lessonNo={lessonNo}
-                            onStart={() => go({ name: "lesson", lessonId: l.lesson.id })}
-                          />
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  </li>
-                );
-              })}
-              <li className="mt-4" style={{ transform: `translateX(${wind(pathLessons.length)}px)` }}>
-                <div
-                  title="Unit checkpoint: coming in a later slice"
-                  className={`flex h-24 w-24 items-center justify-center rounded-3xl border-4 text-5xl
-                    ${unitDone ? "border-sun-dark bg-sun" : "border-mist-dark bg-mist grayscale opacity-70"}`}
-                >
-                  🏆
-                </div>
-              </li>
-            </ol>
+                    </li>
+                  </ol>
+                </section>
+              );
+            })}
           </main>
 
           <aside className="hidden lg:flex w-72 shrink-0 flex-col gap-5 sticky top-8 self-start">
             <div className="rounded-3xl border-2 border-mist bg-paper p-5 flex flex-col items-center text-center">
               <Pip size={110} mood={unitDone ? "cheer" : "idle"} />
               <p className="mt-3 font-display text-lg font-semibold">
-                {unitDone ? "Unit complete. You're blooming!" : doneCount === 0 ? "Hi! I'm Pip. Let's grow some math skills." : "Nice growing! Ready for the next one?"}
+                {unitDone ? "Course complete. You're in full bloom!" : doneCount === 0 ? "Hi! I'm Pip. Let's grow some math skills." : "Nice growing! Ready for the next one?"}
               </p>
             </div>
             <div className="rounded-3xl border-2 border-mist bg-paper p-5">
-              <p className="font-display font-semibold text-ink-soft uppercase text-sm tracking-wider">Unit progress</p>
+              <p className="font-display font-semibold text-ink-soft uppercase text-sm tracking-wider">{unit.title}</p>
               <p className="font-display text-3xl font-bold mt-1">
-                {doneCount}
-                <span className="text-ink-soft text-xl"> / {pathLessons.length} lessons</span>
+                {unitDoneCount}
+                <span className="text-ink-soft text-xl"> / {unitLessons.length} lessons</span>
               </p>
               <div className="mt-3 h-3 rounded-full bg-mist overflow-hidden">
-                <div className="h-full bg-sun rounded-full" style={{ width: `${(doneCount / pathLessons.length) * 100}%` }} />
+                <div className="h-full bg-sun rounded-full" style={{ width: `${(unitDoneCount / unitLessons.length) * 100}%` }} />
               </div>
             </div>
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-3xl border-2 border-mist bg-paper p-5">
+              <span>
+                <span className="block font-display font-semibold">Speed-round timers</span>
+                <span className="text-sm text-ink-soft">Turn off to take every lesson at your own pace.</span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={timersOn}
+                onChange={(e) => setTimersOn(e.target.checked)}
+                className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-mist-dark transition-colors
+                  before:block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-white before:transition-transform
+                  checked:bg-leaf checked:before:translate-x-5.5"
+                aria-label="Speed-round timers"
+              />
+            </label>
           </aside>
         </div>
       </div>
@@ -122,7 +151,7 @@ export function PathScreen() {
   );
 }
 
-function PathNode({ status, label, onClick }: { status: NodeStatus; label: string; onClick: () => void }) {
+function PathNode({ status, label, timed, onClick }: { status: NodeStatus; label: string; timed: boolean; onClick: () => void }) {
   const styles: Record<NodeStatus, string> = {
     done: "bg-sun border-sun-dark shadow-[0_6px_0_var(--color-sun-dark)] text-ink",
     current: "bg-leaf border-leaf-dark shadow-[0_6px_0_var(--color-leaf-dark)] text-white",
@@ -140,7 +169,7 @@ function PathNode({ status, label, onClick }: { status: NodeStatus; label: strin
       <button
         type="button"
         onClick={onClick}
-        aria-label={`${label} (${status === "done" ? "completed" : status})`}
+        aria-label={`${label} (${status === "done" ? "completed" : status})${timed ? ", speed round" : ""}`}
         data-status={status}
         className={`relative flex h-20 w-20 items-center justify-center rounded-full border-4 cursor-pointer
           transition-transform active:translate-y-1.5 active:shadow-none ${styles[status]}`}
@@ -163,6 +192,17 @@ function PathNode({ status, label, onClick }: { status: NodeStatus; label: strin
           </svg>
         )}
       </button>
+      {timed && (
+        <span
+          className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-coral-dark bg-coral text-white"
+          title="Speed round"
+          aria-hidden
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15">
+            <path d="M13 2L5 14h6l-1 8 8-12h-6l1-8z" fill="currentColor" />
+          </svg>
+        </span>
+      )}
     </div>
   );
 }

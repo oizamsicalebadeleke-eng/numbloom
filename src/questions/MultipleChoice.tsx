@@ -2,9 +2,14 @@ import { motion } from "framer-motion";
 import { Kbd } from "../components/ui";
 import type { MultipleChoiceQuestion } from "../engine/types";
 import type { QuestionViewProps } from "./types";
+import { useKeys } from "./useKeys";
 
 export function MultipleChoice({ question, value, onChange, result }: QuestionViewProps<MultipleChoiceQuestion>) {
   const locked = result !== null;
+  useKeys((key) => {
+    const i = Number(key) - 1;
+    if (i >= 0 && i < question.choices.length) onChange(question.choices[i]);
+  }, !locked);
 
   return (
     <div className="grid grid-cols-2 gap-4 w-full max-w-xl" role="radiogroup" aria-label="Answer choices">
