@@ -7,11 +7,11 @@ export function UpdateBanner() {
   if (dismissed || (status.kind !== "available" && status.kind !== "installing")) return null;
   const installing = status.kind === "installing";
   return (
-    <div role="status" data-testid="update-banner" className="mb-6 flex items-center gap-4 rounded-2xl border-2 border-leaf bg-leaf-light px-4 py-3">
+    <div role="status" data-testid="update-banner" className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-2 border-leaf bg-leaf-light px-4 py-3">
       <span className="text-3xl" aria-hidden>
         🎁
       </span>
-      <p className="flex-1">
+      <p className="min-w-0 flex-1 basis-60">
         {installing ? (
           <>
             Updating to Numbloom {status.version}
@@ -24,14 +24,14 @@ export function UpdateBanner() {
         )}
       </p>
       {!installing && (
-        <>
+        <div className="ml-auto flex items-center gap-4">
           <button type="button" onClick={dismiss} className="font-display font-semibold text-ink-soft cursor-pointer">
             Later
           </button>
           <Button className="!py-2 text-base" onClick={() => void install()}>
             Update and restart
           </Button>
-        </>
+        </div>
       )}
     </div>
   );
